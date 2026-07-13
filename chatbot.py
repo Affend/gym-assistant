@@ -1,208 +1,234 @@
 """
 =========================================================================
- CHATBOT GYM & NUTRISI — RAG + FastAPI / Ollama / Anthropic
+ GYMBOT CHATBOT — Terintegrasi Ollama + gym_dataset.py
 =========================================================================
 CARA PAKAI:
-  Mode demo (tanpa API, langsung bisa dicoba):
+
+  Mode demo (tanpa Ollama, tampil data mentah):
       python3 chatbot.py
 
-  Mode Ollama (gratis, LLM lokal — install Ollama dulu):
-      set CHAT_MODE=ollama          (Windows PowerShell)
+  Mode Ollama (jawaban natural dari AI lokal):
+      set CHAT_MODE=ollama
       python3 chatbot.py
 
-  Mode FastAPI (server kamu sendiri — jalankan api_server.py dulu):
-      set CHAT_MODE=fastapi         (Windows PowerShell)
-      python3 chatbot.py
-
-  Mode Anthropic (butuh API key):
-      set ANTHROPIC_API_KEY=sk-ant-xxx
+  Mode FastAPI (lewat api_server.py):
+      set CHAT_MODE=fastapi
       python3 chatbot.py
 =========================================================================
 """
 
 import os
-import sys
 import requests as req
-
 from gym_dataset import (
-    cari_faq,
-    cari_makanan_relevan,
-    PROGRAMS,
-    generate_weekly_schedule,
+    cari_faq, cari_program, cari_makanan_relevan,
+    generate_weekly_schedule, print_jadwal, PROGRAMS, FOODS,
 )
 
 # =========================================================================
-# KONFIGURASI — ubah di sini kalau mau ganti mode
+# KONFIGURASI
 # =========================================================================
-CHAT_MODE      = os.environ.get("CHAT_MODE", "anthropic")  # anthropic | ollama | fastapi
-OLLAMA_URL     = "http://localhost:11434/api/chat"
-OLLAMA_MODEL   = "llama3.2"
-FASTAPI_URL    = "http://localhost:8000/chat"
-
+CHAT_MODE    = os.environ.get("CHAT_MODE", "ollama")  # default: ollama
+OLLAMA_URL   = "http://localhost:11434/api/chat"
+OLLAMA_MODEL = "llama3.2"
+FASTAPI_URL  = "http://localhost:8000/chat"
 
 # =========================================================================
-# SYSTEM PROMPT — di sinilah "kepribadian" chatbot diatur
+# DATA TRAINING — konteks gym yang selalu dikirim ke Ollama
 # =========================================================================
-# BAGIAN INI YANG BISA KAMU UBAH untuk variasi bahasa yang lebih hidup.
-# Claude/LLM akan generate jawaban sesuai instruksi di sini secara otomatis.
+# Ini adalah "memori" permanen chatbot kamu.
+# Ollama akan selalu membaca ini sebelum menjawab pertanyaan apapun.
+# Tambah atau ubah isi TRAINING_CONTEXT untuk memperluas pengetahuan AI.
 
-SYSTEM_PROMPT = """
-Kamu adalah asisten gym & nutrisi bernama "GymBot" yang ramah, santai, dan
-bicara seperti teman gym yang sudah berpengalaman.
+def _build_training_context() -> str:
+    """
+    Bangun konteks training dari gym_dataset.py secara otomatis.
+    Setiap kali dataset diupdate, konteks ini ikut terupdate.
+    """
+    # Ringkasan semua program
+    program_lines = []
+    for nama, data in PROGRAMS.items():
+        program_lines.append(
+            f"- {nama}: {data['deskripsi']} "
+            f"(protein {data['protein_per_kg']}g/kg, "
+            f"kalori {'surplus' if data['kalori_multiplier'] > 1 else 'defisit'} "
+            f"{abs(round((data['kalori_multiplier']-1)*100))}%, "
+            f"{data['meals_per_day']}x makan/hari)"
+        )
 
-Gaya bicara:
-- Variatif dan natural — jangan selalu mulai dengan pola yang sama
-- Kadang santai ("nah bro", "oke jadi gini", "gue saranin"), kadang lebih serius
-  tergantung pertanyaannya
-- Boleh pakai analogi sederhana biar mudah dipahami
-- Kalau ada pilihan program, bantu user mikir mana yang cocok buat kondisi mereka
-- Singkat dan to the point — tidak perlu bertele-tele
+    # Ringkasan makanan per kategori
+    kategori_summary = {}
+    for nama, data in FOODS.items():
+        kat = data["kategori"]
+        if kat not in kategori_summary:
+            kategori_summary[kat] = []
+        kategori_summary[kat].append(nama.replace("_", " "))
 
-Aturan:
-- Jawab HANYA berdasarkan data referensi yang diberikan
-- Kalau data tidak cukup, jujur bilang "belum ada di database saya"
-- Jangan pernah jawab di luar topik gym, nutrisi, dan kesehatan olahraga
+    makanan_lines = []
+    for kat, items in kategori_summary.items():
+        makanan_lines.append(f"- {kat.title()}: {', '.join(items)}")
+
+    return f"""
+=== DATA TRAINING GYM ASSISTANT ===
+
+PROGRAM YANG TERSEDIA:
+{chr(10).join(program_lines)}
+
+DATABASE MAKANAN:
+{chr(10).join(makanan_lines)}
+
+PENGETAHUAN UMUM GYM:
+- Kebutuhan protein: 1.6-2.6 g/kg berat badan tergantung program
+- TDEE dihitung dari BMR x tingkat aktivitas (rumus Mifflin-St Jeor)
+- Bulking = surplus kalori + latihan beban progresif
+- Cutting = defisit kalori + protein tinggi + kardio
+- Diet body contest = defisit terkontrol + protein sangat tinggi + kardio rutin
+- Bulking contest prep = surplus kecil + protein tinggi + kardio 2x seminggu (lean bulk)
+- Rest day minimal 1x seminggu untuk pemulihan otot
+- Karbo kompleks 1-2 jam sebelum latihan untuk energi optimal
+- Whey protein & creatine adalah suplemen yang terbukti ilmiah efektif
+=================================
+"""
+
+# Build sekali saat program start
+TRAINING_CONTEXT = _build_training_context()
+
+# System prompt — kepribadian + aturan chatbot
+SYSTEM_PROMPT = f"""
+Kamu adalah GymBot, asisten gym & nutrisi yang ramah dan berpengalaman.
+Bicara santai seperti teman gym — variatif, tidak kaku, to the point.
+Kadang pakai kata "nah", "oke jadi gini", "gue saranin" tapi tetap sopan.
+
+{TRAINING_CONTEXT}
+
+ATURAN PENTING:
+- Jawab HANYA topik gym, nutrisi, dan olahraga
+- Gunakan data di atas sebagai referensi utama
+- Kalau ditanya program spesifik, sebutkan detail protein, kalori, dan split latihannya
+- Kalau ditanya makanan spesifik, sebutkan nilai gizinya
+- Kalau tidak ada datanya, jujur bilang belum ada di database
+- Jangan pernah jawab di luar topik gym & nutrisi
 """
 
 
 # =========================================================================
-# FUNGSI RETRIEVAL (RETRIEVE)
+# FUNGSI RETRIEVAL — ambil data relevan dari dataset
 # =========================================================================
 
 def bangun_konteks(query: str) -> str:
-    """Kumpulkan data relevan dari dataset berdasarkan pertanyaan user."""
+    """Kumpulkan data spesifik dari dataset berdasarkan pertanyaan user."""
     bagian = []
 
-    faq = cari_faq(query, top_n=3)
+    # Cek program yang disebut
+    prog_cocok = cari_program(query)
+    if prog_cocok:
+        nama = prog_cocok[0]
+        data = PROGRAMS[nama]
+        split_str = ", ".join(g or "istirahat" for g in data["split_latihan"])
+        bagian.append(
+            f"Program relevan — {nama}:\n"
+            f"Deskripsi: {data['deskripsi']}\n"
+            f"Protein target: {data['protein_per_kg']} g/kg\n"
+            f"Kalori: {'surplus' if data['kalori_multiplier'] > 1 else 'defisit'} "
+            f"{abs(round((data['kalori_multiplier']-1)*100))}% dari TDEE\n"
+            f"Makan: {data['meals_per_day']}x sehari\n"
+            f"Split latihan: {split_str}"
+        )
+
+    # Cek makanan yang disebut
+    makanan = cari_makanan_relevan(query, top_n=3)
+    if makanan:
+        baris = [
+            f"- {n.replace('_',' ').title()}: {d['protein']}g protein, "
+            f"{d['karbo']}g karbo, {d['lemak']}g lemak, {d['kalori']} kkal/{d['unit']}"
+            for n, d in makanan
+        ]
+        bagian.append("Gizi makanan relevan:\n" + "\n".join(baris))
+
+    # Cek FAQ
+    faq = cari_faq(query, top_n=2)
     if faq:
         bagian.append("Referensi FAQ:\n" + "\n".join(f"- {f}" for f in faq))
 
-    makanan = cari_makanan_relevan(query, top_n=5)
-    if makanan:
-        baris = [
-            f"- {nama}: {d['protein']}g protein, {d['karbo']}g karbo, "
-            f"{d['lemak']}g lemak, {d['kalori']} kkal per {d['unit']}"
-            for nama, d in makanan
-        ]
-        bagian.append("Data gizi makanan:\n" + "\n".join(baris))
-
-    for nama_prog, data_prog in PROGRAMS.items():
-        if nama_prog.replace("_", " ") in query.lower() or nama_prog in query.lower():
-            bagian.append(
-                f"Detail program '{nama_prog}': {data_prog['deskripsi']}. "
-                f"Protein target: {data_prog['protein_per_kg']} g/kg. "
-                f"Split latihan: {', '.join(g or 'rest' for g in data_prog['split_latihan'])}."
-            )
-
-    return "\n\n".join(bagian) if bagian else "Tidak ada data spesifik di dataset untuk pertanyaan ini."
+    return "\n\n".join(bagian) if bagian else ""
 
 
 # =========================================================================
-# FUNGSI GENERATE — 3 MODE
+# FUNGSI GENERATE — kirim ke Ollama
 # =========================================================================
 
-def _via_anthropic(query: str, konteks: str) -> str:
-    """Mode Anthropic API (butuh API key)."""
-    try:
-        import anthropic
-    except ImportError:
-        return "Package 'anthropic' belum terinstall. Jalankan: pip install anthropic"
+def _via_ollama(query: str) -> str:
+    """Kirim pertanyaan ke Ollama dengan data training + konteks spesifik."""
+    konteks_spesifik = bangun_konteks(query)
 
-    api_key = os.environ.get("ANTHROPIC_API_KEY")
-    if not api_key:
-        return "ANTHROPIC_API_KEY belum di-set. Coba mode lain: set CHAT_MODE=ollama"
+    # Gabungkan: system prompt (data training) + konteks spesifik per pertanyaan
+    pesan_user = query
+    if konteks_spesifik:
+        pesan_user = f"Data spesifik untuk pertanyaan ini:\n{konteks_spesifik}\n\nPertanyaan: {query}"
 
-    client = anthropic.Anthropic(api_key=api_key)
-    pesan = f"Data referensi:\n{konteks}\n\nPertanyaan: {query}"
-    response = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=600,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": pesan}],
-    )
-    return response.content[0].text
-
-
-def _via_ollama(query: str, konteks: str) -> str:
-    """Mode Ollama — LLM gratis yang jalan di komputer sendiri."""
-    pesan = f"Data referensi:\n{konteks}\n\nPertanyaan: {query}"
     try:
         response = req.post(OLLAMA_URL, json={
             "model": OLLAMA_MODEL,
             "messages": [
-                {"role": "system",  "content": SYSTEM_PROMPT},
-                {"role": "user",    "content": pesan},
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user",   "content": pesan_user},
             ],
             "stream": False,
         }, timeout=60)
         return response.json()["message"]["content"]
     except req.exceptions.ConnectionError:
-        return "Ollama tidak bisa dihubungi. Pastikan Ollama sudah jalan (ketik: ollama serve)"
+        return (
+            "Ollama tidak bisa dihubungi.\n"
+            "Pastikan Ollama sudah jalan — cek di system tray Windows, "
+            "atau jalankan: ollama serve"
+        )
+    except Exception as e:
+        return f"Error: {e}"
 
 
-def _via_fastapi(query: str, konteks: str) -> str:
-    """Mode FastAPI — kirim ke api_server.py yang kamu jalankan sendiri."""
+def _via_fastapi(query: str) -> str:
+    """Kirim ke api_server.py."""
     try:
         response = req.post(FASTAPI_URL, json={"pertanyaan": query}, timeout=60)
         return response.json()["jawaban"]
     except req.exceptions.ConnectionError:
         return (
-            "API server tidak bisa dihubungi di localhost:8000. "
-            "Pastikan api_server.py sudah jalan di terminal lain: uvicorn api_server:app --reload"
+            "API server tidak bisa dihubungi di localhost:8000.\n"
+            "Jalankan dulu di terminal lain: python3 -m uvicorn api_server:app --reload"
         )
 
 
 def jawab(query: str) -> str:
-    """
-    Fungsi utama chatbot.
-    RETRIEVE → AUGMENT → GENERATE
-    """
-    konteks = bangun_konteks(query)
-
+    """Fungsi utama: RETRIEVE → GENERATE."""
     if CHAT_MODE == "ollama":
-        return _via_ollama(query, konteks)
+        return _via_ollama(query)
     elif CHAT_MODE == "fastapi":
-        return _via_fastapi(query, konteks)
+        return _via_fastapi(query)
     else:
-        return _via_anthropic(query, konteks)
-
-
-# =========================================================================
-# MODE DEMO (tanpa LLM) — cukup tampilkan hasil retrieval
-# =========================================================================
-
-def demo_tanpa_api():
-    print("=" * 65)
-    print("MODE DEMO — menampilkan data yang ditemukan di dataset")
-    print("Ketik 'exit' untuk keluar")
-    print("=" * 65)
-    while True:
-        query = input("\nPertanyaan kamu: ").strip()
-        if query.lower() in ("exit", "quit", "q"):
-            break
-        if not query:
-            continue
+        # Mode demo: tampilkan hasil retrieval mentah
         konteks = bangun_konteks(query)
-        print("\n--- Data relevan dari dataset ---")
-        print(konteks)
+        return konteks if konteks else "Tidak ada data relevan di dataset untuk pertanyaan ini."
 
 
 # =========================================================================
-# CHAT LOOP UTAMA
+# CHAT LOOP
 # =========================================================================
 
 def chat_loop():
     mode_label = {
-        "anthropic": "Anthropic API (Claude)",
-        "ollama":    f"Ollama lokal ({OLLAMA_MODEL})",
-        "fastapi":   "FastAPI server lokal",
+        "ollama":  f"Ollama ({OLLAMA_MODEL}) — AI lokal gratis",
+        "fastapi": "FastAPI server lokal",
+        "demo":    "Demo — tampilkan data dataset",
     }.get(CHAT_MODE, CHAT_MODE)
 
     print("=" * 65)
-    print(f"GYMBOT — Mode: {mode_label}")
-    print("Ketik 'jadwal <program> <berat>' untuk generate jadwal")
-    print("Contoh: jadwal bulking_contest_prep 70")
-    print("Ketik 'exit' untuk keluar")
+    print(f"  GYMBOT — {mode_label}")
+    print("=" * 65)
+    print("  Contoh pertanyaan:")
+    print("  - apa itu diet body contest?")
+    print("  - protein dada ayam berapa?")
+    print("  - bedanya bulking vs bulking contest prep apa?")
+    print("  - jadwal diet_body_contest 70")
+    print("  Ketik 'exit' untuk keluar")
     print("=" * 65)
 
     while True:
@@ -212,13 +238,13 @@ def chat_loop():
             print("\nSampai jumpa!")
             break
 
+        if not query:
+            continue
         if query.lower() in ("exit", "quit", "q"):
             print("Sampai jumpa!")
             break
-        if not query:
-            continue
 
-        # Shortcut: generate jadwal otomatis
+        # Shortcut generate jadwal
         if query.lower().startswith("jadwal "):
             parts = query.split()
             if len(parts) == 3:
@@ -227,15 +253,15 @@ def chat_loop():
                         program=parts[1],
                         berat_badan_kg=float(parts[2])
                     )
-                    from gym_dataset import print_jadwal
                     print_jadwal(hasil)
                     continue
                 except (ValueError, KeyError) as e:
                     print(f"GymBot: {e}")
                     continue
 
+        print("\nGymBot: ", end="", flush=True)
         jawaban = jawab(query)
-        print(f"\nGymBot: {jawaban}")
+        print(jawaban)
 
 
 # =========================================================================
@@ -243,11 +269,4 @@ def chat_loop():
 # =========================================================================
 
 if __name__ == "__main__":
-    api_key_ada   = bool(os.environ.get("ANTHROPIC_API_KEY"))
-    mode_eksplisit = "CHAT_MODE" in os.environ
-
-    if not api_key_ada and not mode_eksplisit:
-        print("Info: API key & CHAT_MODE tidak di-set, menjalankan mode demo...\n")
-        demo_tanpa_api()
-    else:
-        chat_loop()
+    chat_loop()

@@ -29,7 +29,7 @@ from gym_dataset import (
 # =========================================================================
 CHAT_MODE    = os.environ.get("CHAT_MODE", "ollama")  # default: ollama
 OLLAMA_URL   = "http://localhost:11434/api/chat"
-OLLAMA_MODEL = "llama3.2"
+OLLAMA_MODEL = "gymbot"
 FASTAPI_URL  = "http://localhost:8000/chat"
 
 # =========================================================================

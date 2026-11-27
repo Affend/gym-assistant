@@ -4,9 +4,13 @@
 # File ini mendefinisikan model custom "gymbot" yang dibangun di atas
 # llama3.2 dengan kepribadian dan pengetahuan gym yang sudah dikustomisasi.
 #
-# CARA PAKAI:
-#   ollama create gymbot -f Modelfile
-#   ollama run gymbot
+# SATU-SATUNYA sumber kepribadian GymBot: backend membaca blok SYSTEM di
+# bawah (backend/app/services/prompts.py) lalu menambahkan data gym.
+# Ubah kepribadian cukup di sini, lalu buat ulang modelnya.
+#
+# CARA PAKAI (dari root proyek):
+#   python ai/finetune.py          (buat model + tes)
+#   atau: ollama create gymbot -f ai/Modelfile
 # =========================================================================
 
 # Base model yang dipakai

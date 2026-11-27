@@ -1,26 +1,42 @@
 """
 =========================================================================
- GYMBOT API SERVER — FastAPI mandiri tanpa LLM eksternal
+ GYMBOT API SERVER — FastAPI
 =========================================================================
-CARA JALANKAN (Terminal 1):
-    python3 -m uvicorn api_server:app --reload --port 8000
+CARA JALANKAN (dari folder backend):
+    uvicorn app.main:app --reload --port 8000
 
 CARA TEST browser:
     http://localhost:8000/docs
+
+/chat di sini masih rule-based (tanpa LLM). Chat lewat Ollama + streaming
+dipasang di Fase 2.
 =========================================================================
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from gym_dataset import (
-    cari_faq, cari_program, cari_makanan_relevan,
-    generate_weekly_schedule, PROGRAMS, FOODS,
+
+from app.data import get_data, load_data
+from app.services.gym import (
+    cari_faq, cari_program, cari_makanan_relevan, generate_weekly_schedule,
 )
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Muat data gym sekali saat start. Kalau DATABASE_URL salah, server
+    # langsung gagal start dengan pesan jelas (bukan error di tengah request).
+    load_data()
+    yield
+
 
 app = FastAPI(
     title="GymBot API",
-    description="API chatbot gym & nutrisi — mandiri tanpa LLM eksternal",
-    version="2.1.0",
+    description="API chatbot gym & nutrisi",
+    version="2.2.0",
+    lifespan=lifespan,
 )
 
 
@@ -69,7 +85,7 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
     if program_cocok:
         # Ambil program paling relevan (skor tertinggi)
         nama = program_cocok[0]
-        data = PROGRAMS[nama]
+        data = get_data().programs[nama]
         split_str = ", ".join(g or "istirahat" for g in data["split_latihan"])
         surplus_info = "surplus" if data["kalori_multiplier"] > 1 else "defisit"
         persen = abs(round((data["kalori_multiplier"] - 1) * 100))
@@ -116,7 +132,7 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
     if any(k in q for k in ["program apa", "pilihan program", "list program", "program tersedia", "ada program apa"]):
         baris = [
             f"- {nama.replace('_', ' ').upper()}: {data['deskripsi']}"
-            for nama, data in PROGRAMS.items()
+            for nama, data in get_data().programs.items()
         ]
         return "Program yang tersedia:\n" + "\n".join(baris), []
 
@@ -127,7 +143,7 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
                     "lemak": "lemak", "sayur": "sayur", "sayuran": "sayur"}
     for kata, kat in kategori_map.items():
         if kata in q and any(w in q for w in ["apa saja", "list", "daftar", "contoh"]):
-            makanan_kat = [_format_makanan(n, d) for n, d in FOODS.items() if d["kategori"] == kat]
+            makanan_kat = [_format_makanan(n, d) for n, d in get_data().foods.items() if d["kategori"] == kat]
             return f"Sumber {kat} dalam database:\n" + "\n".join(makanan_kat), []
 
     # ------------------------------------------------------------------
@@ -161,9 +177,10 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
 def root():
     return {
         "status": "GymBot API aktif",
-        "versi": "2.1.0",
+        "versi": app.version,
+        "sumber_data": get_data().source,
         "docs": "http://localhost:8000/docs",
-        "program_tersedia": list(PROGRAMS.keys()),
+        "program_tersedia": list(get_data().programs.keys()),
     }
 
 
@@ -193,26 +210,26 @@ def buat_jadwal(req: JadwalRequest):
 def list_program():
     return {
         nama: {"deskripsi": data["deskripsi"], "alias": data.get("alias", [])}
-        for nama, data in PROGRAMS.items()
+        for nama, data in get_data().programs.items()
     }
 
 
 @app.get("/makanan/{nama}")
 def info_makanan(nama: str):
     nama_lower = nama.lower()
-    if nama_lower not in FOODS:
-        mirip = [k for k in FOODS if nama_lower in k or k in nama_lower]
+    if nama_lower not in get_data().foods:
+        mirip = [k for k in get_data().foods if nama_lower in k or k in nama_lower]
         detail = f"Mungkin maksudnya: {mirip}" if mirip else f"'{nama}' tidak ada di database"
         raise HTTPException(status_code=404, detail=detail)
-    return {"nama": nama_lower, **FOODS[nama_lower]}
+    return {"nama": nama_lower, **get_data().foods[nama_lower]}
 
 
 @app.get("/makanan")
 def list_makanan(kategori: str = None):
     if kategori:
-        hasil = {k: v for k, v in FOODS.items() if v["kategori"] == kategori}
+        hasil = {k: v for k, v in get_data().foods.items() if v["kategori"] == kategori}
         if not hasil:
             raise HTTPException(status_code=404,
                 detail=f"Kategori '{kategori}' tidak ada. Pilihan: protein, karbo, lemak, sayur")
         return hasil
-    return FOODS
+    return get_data().foods

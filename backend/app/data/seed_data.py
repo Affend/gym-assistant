@@ -1,10 +1,16 @@
 """
 =========================================================================
- GYM & NUTRITION DATASET + AUTO SCHEDULE GENERATOR
+ SEED DATA GYM — data awal makanan, latihan, program, dan FAQ
+=========================================================================
+Dipakai untuk dua hal:
+  1. Isi awal database (python -m scripts.init_db)
+  2. Cadangan offline kalau DATABASE_URL di backend/.env kosong
+
+Setelah database terisi, DATABASE adalah sumber utama. Tambah/ubah data
+lewat Supabase (Table Editor). init_db hanya menambahkan entri yang belum
+ada dan tidak pernah menimpa data yang sudah ada di database.
 =========================================================================
 """
-
-import random
 
 # =========================================================================
 # 1. DATASET MAKANAN
@@ -223,158 +229,3 @@ FAQ_DATA = [
     },
 ]
 
-
-# =========================================================================
-# 5. FUNGSI PENCARIAN — DIPERBAIKI
-# =========================================================================
-
-def cari_program(query: str) -> list:
-    """
-    Cari program yang relevan berdasarkan query.
-    PERBAIKAN: memakai alias list di tiap program, bukan hanya nama kuncinya.
-    Mengembalikan list nama program yang cocok, diurutkan dari paling spesifik.
-    """
-    q = query.lower()
-    hasil = []
-
-    for nama, data in PROGRAMS.items():
-        skor = 0
-        # Cek alias — alias yang lebih panjang dapat skor lebih tinggi
-        # supaya "diet body contest" lebih prioritas dari sekadar "diet"
-        for alias in data.get("alias", []):
-            if alias in q:
-                skor += len(alias)   # panjang alias = tingkat spesifisitas
-        # Cek nama program langsung (dengan/tanpa underscore)
-        if nama in q or nama.replace("_", " ") in q:
-            skor += len(nama)
-        if skor > 0:
-            hasil.append((skor, nama))
-
-    hasil.sort(key=lambda x: x[0], reverse=True)
-    return [nama for _, nama in hasil]
-
-
-def cari_faq(query: str, top_n: int = 3) -> list:
-    """
-    Cari FAQ relevan berdasarkan query.
-    PERBAIKAN: tag yang lebih panjang dapat skor lebih tinggi (sama dengan cari_program),
-    supaya "diet body contest" lebih prioritas dari sekadar "diet".
-    """
-    q = query.lower()
-    hasil_skor = []
-
-    for entri in FAQ_DATA:
-        skor = 0
-        for tag in entri["tags"]:
-            if tag in q:
-                skor += len(tag)   # tag panjang = lebih spesifik = skor lebih tinggi
-        if skor > 0:
-            hasil_skor.append((skor, entri["jawaban"]))
-
-    hasil_skor.sort(key=lambda x: x[0], reverse=True)
-    return [j for _, j in hasil_skor[:top_n]]
-
-
-def cari_makanan_relevan(query: str, top_n: int = 5) -> list:
-    """Cari makanan di FOODS yang namanya relevan dengan query."""
-    q = query.lower().replace(" ", "_")
-    hasil = []
-    for nama, data in FOODS.items():
-        if nama in q or q in nama:
-            hasil.append((nama, data))
-    return hasil[:top_n]
-
-
-# =========================================================================
-# 6. GENERATOR JADWAL
-# =========================================================================
-
-HARI_LIST = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
-
-
-def _hitung_tdee(berat_badan_kg, tinggi_cm=170, usia=22, jenis_kelamin="pria", aktivitas=1.55):
-    if jenis_kelamin == "pria":
-        bmr = 10 * berat_badan_kg + 6.25 * tinggi_cm - 5 * usia + 5
-    else:
-        bmr = 10 * berat_badan_kg + 6.25 * tinggi_cm - 5 * usia - 161
-    return bmr * aktivitas
-
-
-def _pilih_makanan(kategori, n=1, exclude=None):
-    exclude = exclude or []
-    pool = [k for k, v in FOODS.items() if v["kategori"] == kategori and k not in exclude]
-    if not pool:
-        pool = [k for k, v in FOODS.items() if v["kategori"] == kategori]
-    return random.sample(pool, min(n, len(pool)))
-
-
-def _generate_menu_harian(target_kalori, target_protein, meals_per_day):
-    menu = []
-    for i in range(meals_per_day):
-        komponen = [
-            random.choice(_pilih_makanan("protein")),
-            random.choice(_pilih_makanan("karbo")),
-            random.choice(_pilih_makanan("sayur")),
-        ]
-        if i % 2 == 0:
-            komponen.append(random.choice(_pilih_makanan("lemak")))
-        menu.append({
-            "waktu_makan": f"Makan ke-{i + 1}",
-            "menu": komponen,
-            "estimasi_kalori": round(target_kalori / meals_per_day),
-            "estimasi_protein_g": round(target_protein / meals_per_day),
-        })
-    return menu
-
-
-def generate_weekly_schedule(program, berat_badan_kg, tinggi_cm=170, usia=22,
-                              jenis_kelamin="pria", aktivitas=1.55, seed=None):
-    if program not in PROGRAMS:
-        raise ValueError(f"Program '{program}' tidak ditemukan. Pilihan: {list(PROGRAMS.keys())}")
-    if seed is not None:
-        random.seed(seed)
-    p = PROGRAMS[program]
-    tdee = _hitung_tdee(berat_badan_kg, tinggi_cm, usia, jenis_kelamin, aktivitas)
-    target_kalori = round(tdee * p["kalori_multiplier"])
-    target_protein = round(berat_badan_kg * p["protein_per_kg"])
-    jadwal = {}
-    for idx, hari in enumerate(HARI_LIST):
-        grup = p["split_latihan"][idx]
-        jadwal[hari] = {
-            "latihan": {"jenis": grup or "Rest Day", "detail": EXERCISES.get(grup, [])},
-            "menu_makan": _generate_menu_harian(target_kalori, target_protein, p["meals_per_day"]),
-            "target_kalori_harian": target_kalori,
-            "target_protein_harian_g": target_protein,
-        }
-    return {
-        "program": program,
-        "deskripsi_program": p["deskripsi"],
-        "tdee_estimasi": round(tdee),
-        "target_kalori_harian": target_kalori,
-        "target_protein_harian_g": target_protein,
-        "jadwal_mingguan": jadwal,
-    }
-
-
-def print_jadwal(hasil):
-    print("=" * 70)
-    print(f"PROGRAM: {hasil['program'].upper()}")
-    print(f"Deskripsi : {hasil['deskripsi_program']}")
-    print(f"TDEE Estimasi      : {hasil['tdee_estimasi']} kkal")
-    print(f"Target Kalori/Hari : {hasil['target_kalori_harian']} kkal")
-    print(f"Target Protein/Hari: {hasil['target_protein_harian_g']} g")
-    print("=" * 70)
-    for hari, isi in hasil["jadwal_mingguan"].items():
-        print(f"\n--- {hari} ---")
-        print(f"Latihan: {isi['latihan']['jenis']}")
-        for ex in isi["latihan"]["detail"]:
-            print(f"   - {ex['nama']}: {ex['set']} set x {ex['rep']}")
-        print("Menu Makan:")
-        for m in isi["menu_makan"]:
-            print(f"   {m['waktu_makan']}: {', '.join(m['menu'])} (~{m['estimasi_kalori']} kkal)")
-
-
-if __name__ == "__main__":
-    hasil = generate_weekly_schedule("bulking_contest_prep", 65, seed=42)
-    print_jadwal(hasil)
-    print("\nProgram tersedia:", list(PROGRAMS.keys()))

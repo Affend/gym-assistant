@@ -15,11 +15,12 @@ backend/             FastAPI
   app/config.py        baca backend/.env
   app/db.py            koneksi Postgres/Supabase
   app/models/          tabel database (SQLAlchemy)
-  app/routers/         endpoint: auth (login), me (profil & status), chat (GymBot), quests
+  app/routers/         endpoint: auth, me (profil & status), chat (GymBot), quests, workouts, exercises
   app/schemas/         format request/response API
   app/security.py      hash password (argon2) + token login (JWT)
   app/data/            data gym: dibaca dari database, cadangan offline di seed_data.py
-  app/services/        logika gym, leveling, profil, prompt, pencarian fakta, quest, panggilan Ollama
+  app/services/        logika gym, leveling & XP, quest, catat latihan, profil, prompt, pencarian fakta, Ollama
+  app/clock.py         sumber "waktu sekarang" untuk logika game (bisa diatur di tes)
   migrations/          migrasi database (Alembic)
   scripts/init_db.py   jalankan migrasi + isi data awal
   tests/               tes otomatis (pytest)
@@ -90,8 +91,11 @@ Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
 3. `GET /me/status` — Status Window: level, XP, rank, stat, streak
 4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian
 5. `GET /quests/today` — Daily Quest hari ini (dibuat AI saat pertama dibuka, ±2 detik)
-6. `POST /chat/stream` — ngobrol dengan GymBot (lihat di bawah)
-7. `GET /chat/conversations` — daftar percakapan; `GET`/`DELETE /chat/conversations/{id}` — isi / hapus
+6. `GET /exercises` — daftar gerakan beserta `id`-nya
+7. `POST /workouts` — mulai sesi latihan → `POST /workouts/{id}/sets` tiap set → `POST /workouts/{id}/selesai`
+8. `GET /quests` — Quest Board (daily, penalti, Ujian Rank); `GET /me/xp` — riwayat XP
+9. `POST /chat/stream` — ngobrol dengan GymBot (lihat di bawah)
+10. `GET /chat/conversations` — daftar percakapan; `GET`/`DELETE /chat/conversations/{id}` — isi / hapus
 
 ### Chat GymBot
 `POST /chat/stream` dengan body `{"pesan": "...", "conversation_id": null}` (isi `conversation_id`
@@ -115,6 +119,32 @@ lalu memvalidasi: gerakan harus dari database, jumlah set dibatasi sesuai rank (
 format rep dicek, dan XP hadiah ditentukan backend (bukan AI). Kalau Ollama mati atau jawabannya
 tidak valid, quest dibuat dari template program. Rest day → Recovery Quest (stretching, jalan, tidur).
 Satu quest per user per hari (menurut zona waktu user).
+
+### Leveling
+Setiap aksi yang memberi XP (catat set, selesai sesi, lapor quest) mengembalikan `hadiah`:
+`xp_didapat`, `rincian`, `level_up`, `rank_up`, `stat_naik`, `quest_selesai`, `streak_hari` —
+dipakai frontend untuk pop-up "System".
+
+| Aktivitas | XP | Stat |
+|---|---|---|
+| Catat 1 set | +5 (maks 30 set/hari) | |
+| Selesai sesi (min. 3 set, sekali/hari) | +20 | STR +1 kalau ≥ 3 set beban; END +1 kalau kardio ≥ 10 menit / ≥ 20 set |
+| Rekor pribadi (PR) per gerakan | +25 (maks 3/sesi) | STR +1 |
+| Daily Quest selesai | +100, bonus streak +5 per hari (maks +50) | DISC +1 (recovery: + VIT +1) |
+| Quest Penalti selesai | +30, streak pulih | DISC +1 |
+| Lulus Ujian Rank | +300 | semua stat +2 |
+
+- **Quest latihan selesai otomatis** begitu set yang memenuhi syarat tercatat (mis. target `8-10` →
+  set dengan rep ≥ 8; `60 detik` → durasi ≥ 60 detik). Recovery Quest dilaporkan lewat `POST /quests/{id}/lapor`.
+- **Streak** bertambah tiap hari ada Daily Quest yang selesai. Kalau kemarin bolong, streak putus dan
+  muncul **Quest Penalti** (Push Up + Plank) — selesaikan hari itu juga untuk memulihkan streak.
+- **Gerbang rank**: Rank E maksimal Level 10, D maksimal 20, dst. XP tetap terkumpul, tapi level baru
+  naik setelah lulus **Ujian Rank** (`POST /quests/ujian-rank`): dalam satu hari, selesaikan sejumlah set
+  dari beberapa gerakan berbeda (Rank D: 15 set, 4 gerakan), waktunya 3 hari. Rank lebih tinggi = quest lebih berat.
+- Semua XP tercatat di tabel `xp_events` (buku besar); `player_stats.total_xp` selalu sama dengan jumlahnya.
+- Tidak perlu scheduler: quest kadaluarsa, streak putus, dan sesi yang lupa ditutup (> 6 jam) diproses
+  saat user membuka aplikasi, sesuai zona waktunya masing-masing.
+- Angka-angka di atas ada di `app/services/leveling.py`.
 
 Chatbot di terminal (multi-turn, jawaban streaming):
 ```powershell
@@ -150,6 +180,6 @@ tanpa itu tabel bisa dibaca siapa saja lewat Supabase Data API. Tes `test_semua_
 - [x] Fase 0 — Rapikan fondasi, koneksi Supabase
 - [x] Fase 1 — Tabel user/leveling + auth
 - [x] Fase 2 — AI service (chat streaming, konteks user, pencarian fakta, generator quest)
-- [ ] Fase 3 — Leveling engine (catat latihan, progres quest, XP, level, rank, streak)
+- [x] Fase 3 — Leveling engine (catat latihan, progres quest, XP, level, rank, streak)
 - [ ] Fase 4–6 — Frontend Next.js
 - [ ] Fase 7 — Polish & deploy

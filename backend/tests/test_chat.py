@@ -86,10 +86,7 @@ def test_riwayat_dibatasi(logged_in, model, monkeypatch):
     assert [m["content"] for m in model[2][1:]] == ["dua", "Halo bro!", "tiga"]
 
 
-def test_gymbot_tahu_profil_user(onboarded, model, monkeypatch):
-    from datetime import date
-
-    monkeypatch.setattr("app.services.profile.hari_ini", lambda zona="Asia/Jakarta": date(2026, 12, 7))
+def test_gymbot_tahu_profil_user(jam, onboarded, model):
     kirim(onboarded, "hari ini latihan apa?")
     sistem = model[0][0]["content"]
     assert "Program: bulking" in sistem
@@ -104,10 +101,8 @@ def test_gymbot_tahu_profil_user(onboarded, model, monkeypatch):
     assert "Daily quest-nya hari ini (aktif): Bench Press 3x8-10" in model[1][0]["content"]
 
 
-def test_gymbot_tahu_rest_day(onboarded, model, monkeypatch):
-    from datetime import date
-
-    monkeypatch.setattr("app.services.profile.hari_ini", lambda zona="Asia/Jakarta": date(2026, 12, 6))
+def test_gymbot_tahu_rest_day(jam, onboarded, model):
+    jam.maju(days=-1)   # Minggu
     onboarded.get("/quests/today")
     kirim(onboarded, "hari ini ngapain?")
     sistem = model[0][0]["content"]

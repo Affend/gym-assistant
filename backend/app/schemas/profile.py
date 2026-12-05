@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -78,6 +78,16 @@ class StatusOut(BaseModel):
     progres_level_persen: float
     rank_berikutnya: str | None
     level_minimal_ujian_rank: int | None
+    siap_ujian_rank: bool      # level sudah di batas rank → POST /quests/ujian-rank
+    level_terkunci: bool       # XP cukup untuk naik, tapi tertahan sampai lulus Ujian Rank
     stats: StatsOut
     streak_hari: int
     streak_terpanjang: int
+    terakhir_aktif: date | None
+
+
+class XpEventOut(BaseModel):
+    sumber: str
+    jumlah: int
+    keterangan: str | None
+    created_at: datetime

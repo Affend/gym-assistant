@@ -5,10 +5,11 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from app.deps import CurrentUser, DbSession
-from app.models import BodyMeasurement, Program, User, UserProfile
-from app.schemas.profile import ProfileIn, ProfileOut, StatsOut, StatusOut
+from app.models import BodyMeasurement, Program, User, UserProfile, XpEvent
+from app.schemas.profile import ProfileIn, ProfileOut, StatsOut, StatusOut, XpEventOut
 from app.services import profile as profile_svc
-from app.services.leveling import level_dari_xp, level_minimal_ujian, rank_berikutnya
+from app.services.leveling import info_level, level_minimal_ujian, rank_berikutnya
+from app.services.sistem import mulai_aksi
 
 router = APIRouter(prefix="/me", tags=["profil & status"])
 
@@ -77,20 +78,35 @@ def put_profile(body: ProfileIn, user: CurrentUser, db: DbSession):
 
 
 @router.get("/status", response_model=StatusOut)
-def get_status(user: CurrentUser):
-    s = user.stats
-    level, xp_di_level, xp_naik = level_dari_xp(s.total_xp)
+def get_status(user: CurrentUser, db: DbSession):
+    s = mulai_aksi(db, user).stats   # streak putus / quest kadaluarsa diproses dulu
+    db.commit()
+    info = info_level(s.total_xp, s.rank)
     return StatusOut(
         nama=user.nama,
-        level=level,
+        level=info.level,
         rank=s.rank,
         total_xp=s.total_xp,
-        xp_di_level_ini=xp_di_level,
-        xp_untuk_naik_level=xp_naik,
-        progres_level_persen=round(100 * xp_di_level / xp_naik, 1) if xp_naik else 100.0,
+        xp_di_level_ini=info.xp_di_level,
+        xp_untuk_naik_level=info.xp_untuk_naik,
+        progres_level_persen=round(100 * info.xp_di_level / info.xp_untuk_naik, 1) if info.xp_untuk_naik else 100.0,
         rank_berikutnya=rank_berikutnya(s.rank),
         level_minimal_ujian_rank=level_minimal_ujian(s.rank),
+        siap_ujian_rank=info.siap_ujian,
+        level_terkunci=info.terkunci,
         stats=StatsOut(str=s.stat_str, end=s.stat_end, vit=s.stat_vit, disc=s.stat_disc),
         streak_hari=s.streak_hari,
         streak_terpanjang=s.streak_terpanjang,
+        terakhir_aktif=s.terakhir_aktif,
     )
+
+
+@router.get("/xp", response_model=list[XpEventOut])
+def riwayat_xp(user: CurrentUser, db: DbSession, limit: int = 50):
+    """Riwayat XP terbaru (buku besar)."""
+    rows = db.scalars(
+        select(XpEvent).where(XpEvent.user_id == user.id)
+        .order_by(XpEvent.created_at.desc(), XpEvent.id.desc()).limit(max(1, min(limit, 200)))
+    ).all()
+    return [XpEventOut(sumber=e.sumber, jumlah=e.jumlah, keterangan=e.keterangan, created_at=e.created_at)
+            for e in rows]

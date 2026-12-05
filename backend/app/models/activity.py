@@ -1,6 +1,6 @@
 """
 Aktivitas user: latihan, makan, XP, dan quest.
-Tabel-tabel ini disiapkan sekarang; endpoint-nya dibuat di Fase 3 (leveling engine).
+Logikanya ada di app/services (workouts, quests, xp, sistem). meal_logs dipakai di Fase 6 (nutrisi).
 """
 
 import uuid

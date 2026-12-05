@@ -1,25 +1,34 @@
 """Perhitungan profil user (usia, berat terbaru, TDEE, target harian) + ringkasan untuk GymBot."""
 
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app import clock
 from app.constants import AKTIVITAS
 from app.data import get_data
 from app.models import BodyMeasurement, User, UserQuest, WorkoutSession, WorkoutSet
 from app.schemas.profile import hitung_usia
 from app.services.gym import HARI_LIST, hitung_tdee
-from app.services.leveling import level_dari_xp
 
 DEFAULT_ZONA = "Asia/Jakarta"
 
 
 def hari_ini(zona_waktu: str = DEFAULT_ZONA) -> date:
     """Tanggal hari ini menurut zona waktu user (quest harian & timbangan pakai ini)."""
-    return datetime.now(ZoneInfo(zona_waktu)).date()
+    return clock.sekarang().astimezone(ZoneInfo(zona_waktu)).date()
+
+
+def awal_hari(hari: date, zona_waktu: str = DEFAULT_ZONA) -> datetime:
+    """Pukul 00:00 tanggal `hari` di zona waktu user."""
+    return datetime.combine(hari, time.min, tzinfo=ZoneInfo(zona_waktu))
+
+
+def tanggal_lokal(waktu: datetime, zona_waktu: str = DEFAULT_ZONA) -> date:
+    return waktu.astimezone(ZoneInfo(zona_waktu)).date()
 
 
 def zona_user(user: User) -> str:
@@ -71,7 +80,7 @@ def ringkas_profil(db: Session, user: User) -> Ringkasan:
 
 
 def _latihan_7_hari(db: Session, user: User) -> list[str]:
-    sejak = datetime.now(ZoneInfo(zona_user(user))) - timedelta(days=7)
+    sejak = clock.sekarang() - timedelta(days=7)
     rows = db.execute(
         select(WorkoutSession.mulai, WorkoutSession.split_hari, func.count(WorkoutSet.id))
         .outerjoin(WorkoutSet, WorkoutSet.session_id == WorkoutSession.id)
@@ -113,8 +122,7 @@ def _rencana_hari_ini(db: Session, user: User, r: Ringkasan) -> str:
 def konteks_user(db: Session, user: User) -> str:
     """Ringkasan singkat tentang user untuk system prompt GymBot."""
     s = user.stats
-    level, _, _ = level_dari_xp(s.total_xp)
-    baris = [f"Nama: {user.nama}. Level {level}, Rank {s.rank}, streak {s.streak_hari} hari."]
+    baris = [f"Nama: {user.nama}. Level {s.level}, Rank {s.rank}, streak {s.streak_hari} hari."]
 
     if user.profile is None:
         baris.append(

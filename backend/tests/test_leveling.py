@@ -43,3 +43,18 @@ def test_rank():
     assert level_minimal_ujian("E") == 10
     assert level_minimal_ujian("A") == 50
     assert level_minimal_ujian("S") is None
+
+
+def test_gerbang_rank():
+    from dataclasses import astuple
+
+    from app.services.leveling import batas_level, info_level, total_xp_untuk_level
+
+    assert [batas_level(r) for r in "EDCBAS"] == [10, 20, 30, 40, 50, 100]
+    l10 = total_xp_untuk_level(10)
+    assert astuple(info_level(l10 - 1, "E")) == (9, xp_untuk_naik(9) - 1, xp_untuk_naik(9), False, False)
+    assert astuple(info_level(l10, "E")) == (10, 0, xp_untuk_naik(10), True, False)      # boleh ujian
+    i = info_level(l10 + 10 * xp_untuk_naik(10), "E")                           # XP jauh lewat batas
+    assert (i.level, i.xp_di_level, i.siap_ujian, i.terkunci) == (10, xp_untuk_naik(10), True, True)
+    assert info_level(l10 + xp_untuk_naik(10), "D").level == 11                 # lulus ujian → lepas
+    assert info_level(10**9, "S").level == 100

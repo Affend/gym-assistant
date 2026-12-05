@@ -15,15 +15,17 @@ Chat GymBot asli (Ollama, streaming, tahu profil user) ada di POST /chat/stream.
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.config import get_settings
 from app.data import get_data, load_data
-from app.routers import auth, chat as chat_router, profile, quests
+from app.routers import auth, chat as chat_router, profile, quests, referensi, workouts
 from app.security import check_auth_config
 from app.services.retrieval import panaskan_index
+from app.services.xp import AksiDitolak
 from app.services.gym import (
     cari_faq, cari_program, cari_makanan_relevan, generate_weekly_schedule,
 )
@@ -43,7 +45,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="GymBot API",
     description="API chatbot gym & nutrisi",
-    version="2.4.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -60,6 +62,14 @@ app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(chat_router.router)
 app.include_router(quests.router)
+app.include_router(workouts.router)
+app.include_router(referensi.router)
+
+
+@app.exception_handler(AksiDitolak)
+def _aksi_ditolak(_: Request, e: AksiDitolak):
+    # Transaksi otomatis dibatalkan saat sesi DB request ditutup tanpa commit.
+    return JSONResponse(status_code=e.status, content={"detail": str(e)})
 
 
 class ChatRequest(BaseModel):

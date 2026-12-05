@@ -41,3 +41,13 @@ def get_current_user(db: DbSession, token: Annotated[str | None, Depends(_sessio
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_onboarded_user(user: CurrentUser) -> User:
+    if user.profile is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Isi profil dulu (PUT /me/profile) sebelum memakai fitur ini")
+    return user
+
+
+# User yang sudah mengisi profil & program (wajib untuk quest dan catat latihan).
+OnboardedUser = Annotated[User, Depends(get_onboarded_user)]

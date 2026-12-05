@@ -1,12 +1,13 @@
 """Daily Quest: hasil AI divalidasi, cadangan template, recovery saat rest day."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import text
 
 from app.services import quests as quest_svc
+from tests.conftest import WIB
 
 SENIN = date(2026, 12, 7)    # bulking: dada
 MINGGU = date(2026, 12, 6)   # bulking: rest day
@@ -14,10 +15,10 @@ DADA = ["Bench Press", "Incline Dumbbell Press", "Chest Fly", "Push Up"]
 
 
 @pytest.fixture
-def hari(monkeypatch):
-    """Atur 'hari ini' menurut zona waktu user."""
+def hari(jam):
+    """Atur 'hari ini' (pukul 08:00 WIB)."""
     def atur(tanggal: date):
-        monkeypatch.setattr("app.services.profile.hari_ini", lambda zona="Asia/Jakarta": tanggal)
+        jam.atur(datetime.combine(tanggal, time(8), WIB))
     atur(SENIN)
     return atur
 

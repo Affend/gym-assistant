@@ -7,7 +7,9 @@ isinya dihapus tiap tes). Tanpa variabel itu, tes database di-skip.
 """
 
 import os
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -109,3 +111,95 @@ def onboarded(logged_in):
     r = logged_in.put("/me/profile", json=PROFIL)
     assert r.status_code == 200, r.text
     return logged_in
+
+
+WIB = ZoneInfo("Asia/Jakarta")
+
+
+@pytest.fixture
+def jam(monkeypatch):
+    """Atur "sekarang" untuk logika game. Mulai: Senin 7 Des 2026 08:00 WIB (bulking: latihan dada)."""
+
+    class Jam:
+        waktu = datetime(2026, 12, 7, 8, 0, tzinfo=WIB)
+
+        def atur(self, waktu: datetime):
+            self.waktu = waktu
+
+        def maju(self, **delta):
+            self.waktu += timedelta(**delta)
+
+    j = Jam()
+    monkeypatch.setattr("app.clock.sekarang", lambda: j.waktu)
+    return j
+
+
+class Gym:
+    """Jalan pintas untuk alur catat latihan di tes."""
+
+    def __init__(self, client):
+        self.c = client
+        self.id = {e["nama"]: e["id"] for e in client.get("/exercises").json()}
+
+    def mulai(self) -> int:
+        r = self.c.post("/workouts", json={})
+        assert r.status_code in (200, 201), r.text
+        return r.json()["id"]
+
+    def set(self, sesi: int, nama: str, rep=None, beban=None, durasi=None, status=201) -> dict:
+        body = {"exercise_id": self.id[nama], "rep": rep, "beban_kg": beban, "durasi_detik": durasi}
+        r = self.c.post(f"/workouts/{sesi}/sets", json={k: v for k, v in body.items() if v is not None})
+        assert r.status_code == status, r.text
+        return r.json()
+
+    def selesai(self, sesi: int) -> dict:
+        r = self.c.post(f"/workouts/{sesi}/selesai")
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def status(self) -> dict:
+        return self.c.get("/me/status").json()
+
+    def quest(self) -> dict:
+        r = self.c.get("/quests/today")
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def board(self) -> list[dict]:
+        return self.c.get("/quests").json()
+
+    def kerjakan(self, quest: dict) -> dict:
+        """Catat set yang pas memenuhi semua tugas quest latihan. Return hadiah set terakhir."""
+        from app.services.quests import syarat_set
+
+        sesi = self.mulai()
+        hadiah = None
+        for t in quest["tugas"]:
+            jenis, minimal = syarat_set(t["target_rep"])
+            isi = {"durasi": minimal} if jenis == "detik" else {"rep": minimal if jenis == "rep" else 10}
+            for _ in range(t["target_set"]):
+                hadiah = self.set(sesi, t["nama"], **isi)["hadiah"]
+        return hadiah
+
+
+@pytest.fixture
+def gym(jam, onboarded):
+    return Gym(onboarded)
+
+
+def sql(database, query: str, **params):
+    from sqlalchemy import text
+
+    with database.begin() as conn:
+        return conn.execute(text(query), params)
+
+
+def cek_buku_besar(database):
+    """player_stats.total_xp harus selalu sama dengan jumlah xp_events."""
+    rows = sql(database, """
+        SELECT s.total_xp, COALESCE(SUM(e.jumlah), 0) AS ledger
+        FROM player_stats s LEFT JOIN xp_events e ON e.user_id = s.user_id
+        GROUP BY s.user_id, s.total_xp
+    """).all()
+    for total, ledger in rows:
+        assert total == ledger, f"total_xp {total} != buku besar {ledger}"

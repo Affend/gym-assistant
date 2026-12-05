@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     # Modelfile adalah satu-satunya sumber kepribadian GymBot (blok SYSTEM).
     modelfile_path: Path = ROOT_DIR / "ai" / "Modelfile"
 
+    # --- Auth ---
+    # Kunci rahasia untuk menandatangani token login (minimal 32 karakter).
+    jwt_secret: str | None = None
+    jwt_expire_hours: int = 24 * 7
+    # True saat production (HTTPS). False di localhost karena belum HTTPS.
+    cookie_secure: bool = False
+
+    # Alamat frontend yang boleh memanggil API (format JSON list di .env).
+    cors_origins: list[str] = ["http://localhost:3000"]
+
     @field_validator("database_url")
     @classmethod
     def _kosong_jadi_none(cls, v: str | None) -> str | None:

@@ -16,9 +16,13 @@ dipasang di Fase 2.
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.config import get_settings
 from app.data import get_data, load_data
+from app.routers import auth, profile
+from app.security import check_auth_config
 from app.services.gym import (
     cari_faq, cari_program, cari_makanan_relevan, generate_weekly_schedule,
 )
@@ -26,8 +30,10 @@ from app.services.gym import (
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Muat data gym sekali saat start. Kalau DATABASE_URL salah, server
-    # langsung gagal start dengan pesan jelas (bukan error di tengah request).
+    # Cek konfigurasi & muat data gym sekali saat start. Kalau .env salah,
+    # server langsung gagal start dengan pesan jelas (bukan error di tengah request).
+    if get_settings().database_url:
+        check_auth_config()
     load_data()
     yield
 
@@ -35,9 +41,21 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="GymBot API",
     description="API chatbot gym & nutrisi",
-    version="2.2.0",
+    version="2.3.0",
     lifespan=lifespan,
 )
+
+# Frontend (Next.js) di origin lain butuh CORS + credentials supaya cookie login ikut terkirim.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth.router)
+app.include_router(profile.router)
 
 
 class ChatRequest(BaseModel):

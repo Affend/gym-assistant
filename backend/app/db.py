@@ -3,6 +3,7 @@
 from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import get_settings
 
@@ -24,3 +25,8 @@ def get_engine() -> Engine:
         pool_pre_ping=True,                  # cek koneksi sebelum dipakai (pooler bisa memutus koneksi idle)
         connect_args={"connect_timeout": 10},
     )
+
+
+@lru_cache
+def get_sessionmaker() -> sessionmaker[Session]:
+    return sessionmaker(bind=get_engine(), expire_on_commit=False)

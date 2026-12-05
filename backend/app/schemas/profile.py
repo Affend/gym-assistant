@@ -1,0 +1,83 @@
+from datetime import date
+from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.constants import AKTIVITAS
+
+Aktivitas = Literal[tuple(AKTIVITAS)]  # type: ignore[valid-type]
+
+USIA_MIN, USIA_MAX = 13, 100
+
+
+def hitung_usia(tanggal_lahir: date, hari_ini: date) -> int:
+    sudah_ultah = (hari_ini.month, hari_ini.day) >= (tanggal_lahir.month, tanggal_lahir.day)
+    return hari_ini.year - tanggal_lahir.year - (0 if sudah_ultah else 1)
+
+
+class ProfileIn(BaseModel):
+    """Data onboarding. Dikirim ulang (PUT) untuk mengubah profil atau mencatat berat terbaru."""
+
+    jenis_kelamin: Literal["pria", "wanita"]
+    tanggal_lahir: date
+    tinggi_cm: float = Field(ge=100, le=250)
+    berat_kg: float = Field(ge=30, le=300)
+    aktivitas: Aktivitas = Field(description="sedentari | ringan | sedang | aktif | sangat_aktif")
+    program: str = Field(description="key program, mis. bulking, cutting, diet_body_contest")
+    zona_waktu: str = "Asia/Jakarta"
+
+    @field_validator("tanggal_lahir")
+    @classmethod
+    def _usia_wajar(cls, v: date) -> date:
+        usia = hitung_usia(v, date.today())
+        if not USIA_MIN <= usia <= USIA_MAX:
+            raise ValueError(f"usia harus {USIA_MIN}-{USIA_MAX} tahun")
+        return v
+
+    @field_validator("zona_waktu")
+    @classmethod
+    def _zona_valid(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as e:
+            raise ValueError("zona waktu tidak dikenal, contoh: Asia/Jakarta, Asia/Makassar, Asia/Jayapura") from e
+        return v
+
+
+class ProfileOut(BaseModel):
+    jenis_kelamin: str
+    tanggal_lahir: date
+    usia: int
+    tinggi_cm: float
+    berat_kg: float
+    aktivitas: str
+    program: str
+    zona_waktu: str
+    tdee_estimasi: int
+    target_kalori_harian: int
+    target_protein_harian_g: int
+
+
+class StatsOut(BaseModel):
+    str: int
+    end: int
+    vit: int
+    disc: int
+
+
+class StatusOut(BaseModel):
+    """Isi "Status Window" di dashboard."""
+
+    nama: str
+    level: int
+    rank: str
+    total_xp: int
+    xp_di_level_ini: int
+    xp_untuk_naik_level: int
+    progres_level_persen: float
+    rank_berikutnya: str | None
+    level_minimal_ujian_rank: int | None
+    stats: StatsOut
+    streak_hari: int
+    streak_terpanjang: int

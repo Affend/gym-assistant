@@ -13,12 +13,16 @@ backend/             FastAPI
   app/main.py          API server
   app/config.py        baca backend/.env
   app/db.py            koneksi Postgres/Supabase
+  app/models/          tabel database (SQLAlchemy)
+  app/routers/         endpoint: auth (login), me (profil & status)
+  app/schemas/         format request/response API
+  app/security.py      hash password (argon2) + token login (JWT)
   app/data/            data gym: dibaca dari database, cadangan offline di seed_data.py
-  app/services/        logika gym, prompt, dan panggilan ke Ollama
-  scripts/init_db.py   buat tabel + isi data awal
+  app/services/        logika gym, leveling, prompt, dan panggilan ke Ollama
+  migrations/          migrasi database (Alembic)
+  scripts/init_db.py   jalankan migrasi + isi data awal
+  tests/               tes otomatis (pytest)
   chatbot.py           chatbot di terminal
-database/
-  schema.sql           skema tabel (dijalankan otomatis oleh init_db)
 ```
 
 ## Setup (sekali saja)
@@ -30,8 +34,13 @@ database/
    (Jangan pakai "Direct connection" — itu hanya IPv6 dan sering tidak jalan di jaringan rumah.)
 
 ### 2. Isi `backend/.env`
-Salin `backend/.env.example` menjadi `backend/.env`, lalu tempel URI tadi ke `DATABASE_URL` dan ganti `[YOUR-PASSWORD]` dengan password database.
-Kalau password mengandung karakter spesial (`@ : / # ? %`), encode dulu — misalnya `@` jadi `%40`.
+Salin `backend/.env.example` menjadi `backend/.env`, lalu:
+- `DATABASE_URL`: tempel URI tadi dan ganti `[YOUR-PASSWORD]` dengan password database.
+  Kalau password mengandung karakter spesial (`@ : / # ? %`), encode dulu — misalnya `@` jadi `%40`.
+- `JWT_SECRET`: isi dengan hasil perintah ini (kunci rahasia untuk token login):
+  ```powershell
+  python -c "import secrets; print(secrets.token_urlsafe(48))"
+  ```
 
 ### 3. Install & isi database
 Dari folder `backend` di PowerShell:
@@ -43,7 +52,9 @@ pip install -r requirements.txt
 python -m scripts.init_db
 ```
 
-`init_db` aman dijalankan berulang: hanya menambahkan data yang belum ada, tidak pernah menimpa data di database.
+`init_db` menjalankan migrasi database (membuat/memperbarui tabel) lalu mengisi data awal.
+Aman dijalankan berulang: hanya menambahkan data yang belum ada, tidak pernah menimpa data di database.
+Jalankan lagi setiap kali ada migrasi baru (setelah `git pull`).
 Setelah ini **database adalah sumber data utama** — tambah/ubah makanan, latihan, program, dan FAQ lewat Table Editor di Supabase.
 
 > Kalau `Activate.ps1` ditolak PowerShell, jalankan sekali: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
@@ -63,16 +74,43 @@ uvicorn app.main:app --reload
 ```
 Buka http://localhost:8000/docs. Field `sumber_data` di `GET /` menunjukkan data dibaca dari `database` atau `seed`.
 
+Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
+1. `POST /auth/register` — buat akun (otomatis login, Level 1 Rank E)
+2. `PUT /me/profile` — onboarding: data tubuh + pilih program
+3. `GET /me/status` — Status Window: level, XP, rank, stat, streak
+4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian
+
 Chatbot di terminal:
 ```powershell
 python chatbot.py
 ```
 
-Mode offline: kosongkan `DATABASE_URL` di `.env` — data diambil dari `app/data/seed_data.py`.
+Mode offline: kosongkan `DATABASE_URL` di `.env` — data diambil dari `app/data/seed_data.py` (login & profil tidak bisa dipakai).
+
+## Tes
+
+Butuh database Postgres KHUSUS tes (isinya dihapus tiap tes; nama database wajib mengandung "test").
+Jangan pakai database Supabase kamu. Contoh pakai PostgreSQL lokal:
+
+```powershell
+pip install -r requirements-dev.txt
+$env:TEST_DATABASE_URL="postgresql://postgres:PASSWORD@localhost:5432/gym_test"
+pytest
+```
+Tanpa `TEST_DATABASE_URL`, hanya tes yang tidak butuh database yang jalan.
+
+## Mengubah struktur tabel
+
+1. Ubah model di `backend/app/models/`
+2. `alembic revision --autogenerate -m "jelaskan perubahannya"` lalu cek file baru di `migrations/versions/`
+3. `python -m scripts.init_db` (atau `alembic upgrade head`)
+
+Tabel baru wajib mengaktifkan RLS di migrasinya (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY`) —
+tanpa itu tabel bisa dibaca siapa saja lewat Supabase Data API. Tes `test_semua_tabel_public_pakai_rls` akan gagal kalau lupa.
 
 ## Roadmap
 - [x] Fase 0 — Rapikan fondasi, koneksi Supabase
-- [ ] Fase 1 — Tabel user/leveling + auth
+- [x] Fase 1 — Tabel user/leveling + auth
 - [ ] Fase 2 — AI service (chat streaming, konteks user, generator quest)
 - [ ] Fase 3 — Leveling engine (XP, level, rank, quest harian)
 - [ ] Fase 4–6 — Frontend Next.js

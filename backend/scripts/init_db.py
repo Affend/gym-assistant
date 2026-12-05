@@ -1,24 +1,24 @@
 """
 =========================================================================
- INIT DATABASE — buat tabel referensi gym + isi data awal
+ INIT DATABASE — jalankan migrasi + isi data awal
 =========================================================================
 CARA PAKAI (dari folder backend, setelah DATABASE_URL diisi di .env):
     python -m scripts.init_db
 
 Aman dijalankan berulang kali:
-  - Tabel dibuat hanya kalau belum ada (database/schema.sql)
+  - Migrasi Alembic dijalankan sampai versi terbaru (alembic upgrade head)
   - Seed hanya MENAMBAHKAN entri yang belum ada di database
   - Data yang sudah ada di database tidak pernah ditimpa atau dihapus
 =========================================================================
 """
 
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import text
 
-from app.config import ROOT_DIR
+from app.config import BACKEND_DIR
 from app.data import seed_data
 from app.db import DatabaseNotConfigured, get_engine
-
-SCHEMA_FILE = ROOT_DIR / "database" / "schema.sql"
 
 
 def _insert_missing(conn, sql: str, rows: list[dict]) -> int:
@@ -109,9 +109,10 @@ def main() -> int:
         print(f"ERROR: {e}")
         return 1
 
-    print(f"Menjalankan {SCHEMA_FILE.relative_to(ROOT_DIR)} ...")
+    print("Menjalankan migrasi database (alembic upgrade head) ...")
+    command.upgrade(Config(BACKEND_DIR / "alembic.ini"), "head")
+
     with engine.begin() as conn:  # satu transaksi: gagal di tengah = tidak ada yang tersimpan
-        conn.exec_driver_sql(SCHEMA_FILE.read_text(encoding="utf-8"))
         hasil = seed(conn)
 
     print("Seed selesai (baris baru yang ditambahkan):")

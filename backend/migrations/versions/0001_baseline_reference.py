@@ -1,17 +1,22 @@
--- =========================================================================
--- SKEMA DATA REFERENSI GYM (PostgreSQL / Supabase)
--- =========================================================================
--- Aman dijalankan berkali-kali (IF NOT EXISTS).
--- Isi datanya TIDAK ada di sini — seed diisi dari backend/app/data/seed_data.py:
---     cd backend
---     python -m scripts.init_db
--- (init_db juga menjalankan file ini, jadi tidak perlu paste manual.)
--- =========================================================================
+"""baseline: tabel data referensi gym
 
--- =========================================================================
--- PEMBUATAN TABEL (DDL)
--- =========================================================================
+Tabel yang dulu dibuat oleh database/schema.sql (Fase 0). Memakai IF NOT EXISTS
+supaya aman untuk database yang sudah berisi tabel-tabel ini.
 
+Revision ID: 0001
+Revises:
+Create Date: 2026-11-27
+"""
+from typing import Sequence, Union
+
+from alembic import op
+
+revision: str = "0001"
+down_revision: Union[str, None] = None
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+REFERENCE_DDL = """
 CREATE TABLE IF NOT EXISTS foods (
     id SERIAL PRIMARY KEY,
     key_name VARCHAR(50) UNIQUE NOT NULL,
@@ -55,20 +60,24 @@ CREATE TABLE IF NOT EXISTS faq_data (
     tags TEXT[] NOT NULL
 );
 
--- Indexing untuk optimasi kecepatan pencarian chatbot
 CREATE INDEX IF NOT EXISTS idx_foods_kategori ON foods(kategori);
 CREATE INDEX IF NOT EXISTS idx_exercises_kategori ON exercises(kategori);
 CREATE INDEX IF NOT EXISTS idx_faq_tags_gin ON faq_data USING gin (tags);
 
--- =========================================================================
--- KEAMANAN (Supabase)
--- =========================================================================
--- Tabel di schema public otomatis terbuka lewat Supabase Data API (REST)
--- memakai anon key — key itu publik di frontend. RLS aktif tanpa policy
--- = akses lewat Data API ditutup. Backend FastAPI konek sebagai role
--- postgres (pemilik tabel), jadi tetap bisa baca/tulis seperti biasa.
 ALTER TABLE foods           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE exercises       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE programs        ENABLE ROW LEVEL SECURITY;
 ALTER TABLE program_aliases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE faq_data        ENABLE ROW LEVEL SECURITY;
+"""
+
+
+def upgrade() -> None:
+    op.execute(REFERENCE_DDL)
+    # Supabase membuka semua tabel di schema public lewat Data API (anon key).
+    # RLS aktif tanpa policy = tertutup; backend (pemilik tabel) tetap bisa akses.
+    op.execute("ALTER TABLE alembic_version ENABLE ROW LEVEL SECURITY")
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE IF EXISTS faq_data, program_aliases, programs, exercises, foods")

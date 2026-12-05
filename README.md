@@ -25,6 +25,11 @@ backend/             FastAPI
   scripts/init_db.py   jalankan migrasi + isi data awal
   tests/               tes otomatis (pytest)
   chatbot.py           chatbot di terminal
+frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
+  src/app/             halaman: login, register, awakening (onboarding), / (dashboard)
+  src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank)
+  src/lib/             klien API, hook data (TanStack Query), tipe data
+  src/proxy.ts         arahkan ke /login kalau belum login
 ```
 
 ## Setup (sekali saja)
@@ -76,6 +81,15 @@ backend\.venv\Scripts\python ai\finetune.py
 
 Ubah kepribadian GymBot cukup di blok `SYSTEM` pada `ai/Modelfile`, lalu jalankan `finetune.py` lagi.
 
+### 5. Install frontend (butuh [Node.js](https://nodejs.org) 20+)
+Dari folder `frontend`:
+```powershell
+npm install
+```
+Frontend memanggil backend lewat `/api/*` (diteruskan ke `http://127.0.0.1:8000`), jadi cookie login
+langsung jalan tanpa setting CORS. Kalau backend di alamat lain, salin `frontend/.env.example` menjadi
+`frontend/.env.local` lalu ubah `BACKEND_URL`.
+
 ## Menjalankan
 
 Dari folder `backend` (venv aktif):
@@ -83,11 +97,22 @@ Dari folder `backend` (venv aktif):
 ```powershell
 uvicorn app.main:app --reload
 ```
+
+Lalu di terminal kedua, dari folder `frontend`:
+
+```powershell
+npm run dev
+```
+Buka http://localhost:3000 → **Daftar** → kalibrasi awal (**Awakening**): data tubuh, pilih program,
+lihat target kalori/protein, lalu tes push-up maksimal & plank (ada stopwatch; boleh dilewati) →
+Rank E, Level 1, dan stat awal → dashboard.
+
 Buka http://localhost:8000/docs. Field `sumber_data` di `GET /` menunjukkan data dibaca dari `database` atau `seed`.
 
 Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
 1. `POST /auth/register` — buat akun (otomatis login, Level 1 Rank E)
 2. `PUT /me/profile` — onboarding: data tubuh + pilih program
+   lalu `POST /me/awakening` — tes awal `{"pushup_maks": 20, "plank_detik": 60}` → stat awal (sekali saja)
 3. `GET /me/status` — Status Window: level, XP, rank, stat, streak
 4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian
 5. `GET /quests/today` — Daily Quest hari ini (dibuat AI saat pertama dibuka, ±2 detik)
@@ -181,5 +206,7 @@ tanpa itu tabel bisa dibaca siapa saja lewat Supabase Data API. Tes `test_semua_
 - [x] Fase 1 — Tabel user/leveling + auth
 - [x] Fase 2 — AI service (chat streaming, konteks user, pencarian fakta, generator quest)
 - [x] Fase 3 — Leveling engine (catat latihan, progres quest, XP, level, rank, streak)
-- [ ] Fase 4–6 — Frontend Next.js
+- [x] Fase 4 — Frontend dasar (tema "Sistem", login/register, onboarding Awakening, dashboard sementara)
+- [ ] Fase 5 — Status Window lengkap, Quest Board, Workout Logger, jadwal
+- [ ] Fase 6 — Chat UI, nutrisi, grafik progres
 - [ ] Fase 7 — Polish & deploy

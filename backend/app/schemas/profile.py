@@ -86,6 +86,18 @@ class StatusOut(BaseModel):
     terakhir_aktif: date | None
 
 
+class AwakeningIn(BaseModel):
+    """Kosongkan (null) kalau tidak bisa melakukan tesnya — stat awal tetap diberikan."""
+
+    pushup_maks: int | None = Field(default=None, ge=0, le=200, description="Push-up terbanyak tanpa berhenti")
+    plank_detik: int | None = Field(default=None, ge=0, le=1800, description="Plank terlama dalam detik")
+
+
+class AwakeningOut(BaseModel):
+    stat_awal: StatsOut
+    status: StatusOut
+
+
 class XpEventOut(BaseModel):
     sumber: str
     jumlah: int

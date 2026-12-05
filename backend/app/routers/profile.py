@@ -4,11 +4,14 @@ from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.deps import CurrentUser, DbSession
-from app.models import BodyMeasurement, Program, User, UserProfile, XpEvent
-from app.schemas.profile import ProfileIn, ProfileOut, StatsOut, StatusOut, XpEventOut
+from app.deps import CurrentUser, DbSession, OnboardedUser
+from app.models import BodyMeasurement, PlayerStats, Program, User, UserProfile, XpEvent
+from app.schemas.profile import (
+    AwakeningIn, AwakeningOut, ProfileIn, ProfileOut, StatsOut, StatusOut, XpEventOut,
+)
 from app.services import profile as profile_svc
 from app.services.leveling import info_level, level_minimal_ujian, rank_berikutnya
+from app.services.awakening import jalankan_awakening
 from app.services.sistem import mulai_aksi
 
 router = APIRouter(prefix="/me", tags=["profil & status"])
@@ -77,10 +80,7 @@ def put_profile(body: ProfileIn, user: CurrentUser, db: DbSession):
     return _profile_out(db, user)
 
 
-@router.get("/status", response_model=StatusOut)
-def get_status(user: CurrentUser, db: DbSession):
-    s = mulai_aksi(db, user).stats   # streak putus / quest kadaluarsa diproses dulu
-    db.commit()
+def _status_out(user: User, s: PlayerStats) -> StatusOut:
     info = info_level(s.total_xp, s.rank)
     return StatusOut(
         nama=user.nama,
@@ -99,6 +99,22 @@ def get_status(user: CurrentUser, db: DbSession):
         streak_terpanjang=s.streak_terpanjang,
         terakhir_aktif=s.terakhir_aktif,
     )
+
+
+@router.get("/status", response_model=StatusOut)
+def get_status(user: CurrentUser, db: DbSession):
+    s = mulai_aksi(db, user).stats   # streak putus / quest kadaluarsa diproses dulu
+    db.commit()
+    return _status_out(user, s)
+
+
+@router.post("/awakening", response_model=AwakeningOut)
+def awakening(body: AwakeningIn, user: OnboardedUser, db: DbSession):
+    """Tes awal (sekali saja): push-up maksimal & plank terlama → stat awal STR/END."""
+    aksi = mulai_aksi(db, user)
+    awal = jalankan_awakening(db, aksi, body.pushup_maks, body.plank_detik)
+    db.commit()
+    return AwakeningOut(stat_awal=StatsOut(**awal), status=_status_out(user, aksi.stats))
 
 
 @router.get("/xp", response_model=list[XpEventOut])

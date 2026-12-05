@@ -90,6 +90,7 @@ class PlayerStats(Base):
     streak_hari: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     streak_terpanjang: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     terakhir_aktif: Mapped[date | None] = mapped_column(Date)
+    awakening_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # tes awal selesai
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )

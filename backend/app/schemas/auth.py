@@ -26,4 +26,5 @@ class UserOut(BaseModel):
     email: str
     nama: str
     created_at: datetime
-    sudah_onboarding: bool
+    sudah_onboarding: bool     # profil tubuh & program sudah diisi
+    sudah_awakening: bool      # tes awal (push-up, plank) sudah dikerjakan

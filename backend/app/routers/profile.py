@@ -7,11 +7,12 @@ from sqlalchemy.dialects.postgresql import insert
 from app.deps import CurrentUser, DbSession, OnboardedUser
 from app.models import BodyMeasurement, PlayerStats, Program, User, UserProfile, XpEvent
 from app.schemas.profile import (
-    AwakeningIn, AwakeningOut, ProfileIn, ProfileOut, StatsOut, StatusOut, XpEventOut,
+    AwakeningIn, AwakeningOut, JadwalOut, ProfileIn, ProfileOut, StatsOut, StatusOut, XpEventOut,
 )
 from app.services import profile as profile_svc
 from app.services.leveling import info_level, level_minimal_ujian, rank_berikutnya
 from app.services.awakening import jalankan_awakening
+from app.services.jadwal import jadwal_minggu
 from app.services.sistem import mulai_aksi
 
 router = APIRouter(prefix="/me", tags=["profil & status"])
@@ -115,6 +116,14 @@ def awakening(body: AwakeningIn, user: OnboardedUser, db: DbSession):
     awal = jalankan_awakening(db, aksi, body.pushup_maks, body.plank_detik)
     db.commit()
     return AwakeningOut(stat_awal=StatsOut(**awal), status=_status_out(user, aksi.stats))
+
+
+@router.get("/jadwal", response_model=JadwalOut)
+def jadwal(user: OnboardedUser, db: DbSession):
+    """Jadwal latihan minggu ini (Senin–Minggu) sesuai program & rank, plus set yang sudah dicatat."""
+    mulai_aksi(db, user)   # rapikan quest kadaluarsa dulu supaya statusnya benar
+    db.commit()
+    return jadwal_minggu(db, user)
 
 
 @router.get("/xp", response_model=list[XpEventOut])

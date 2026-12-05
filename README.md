@@ -26,8 +26,9 @@ backend/             FastAPI
   tests/               tes otomatis (pytest)
   chatbot.py           chatbot di terminal
 frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
-  src/app/             halaman: login, register, awakening (onboarding), / (dashboard)
-  src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank)
+  src/app/             halaman: login, register, awakening (onboarding)
+  src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, jadwal
+  src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank, notifikasi XP)
   src/lib/             klien API, hook data (TanStack Query), tipe data
   src/proxy.ts         arahkan ke /login kalau belum login
 ```
@@ -105,7 +106,13 @@ npm run dev
 ```
 Buka http://localhost:3000 → **Daftar** → kalibrasi awal (**Awakening**): data tubuh, pilih program,
 lihat target kalori/protein, lalu tes push-up maksimal & plank (ada stopwatch; boleh dilewati) →
-Rank E, Level 1, dan stat awal → dashboard.
+Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
+- **Status** — Status Window (level, XP, rank, atribut, streak), quest hari ini, log XP
+- **Quest** — Quest Board: daily, penalti, Ujian Rank; lapor tugas pemulihan di rest day
+- **Latihan** — mulai sesi sesuai jadwal, catat set (rep × beban atau durasi), riwayat sesi
+- **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
+
+Setiap XP yang didapat muncul sebagai notifikasi; naik level/rank tampil layar penuh.
 
 Buka http://localhost:8000/docs. Field `sumber_data` di `GET /` menunjukkan data dibaca dari `database` atau `seed`.
 
@@ -114,7 +121,8 @@ Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
 2. `PUT /me/profile` — onboarding: data tubuh + pilih program
    lalu `POST /me/awakening` — tes awal `{"pushup_maks": 20, "plank_detik": 60}` → stat awal (sekali saja)
 3. `GET /me/status` — Status Window: level, XP, rank, stat, streak
-4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian
+4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian;
+   `GET /me/jadwal` — jadwal minggu ini (gerakan per hari, set sesuai rank, aktivitas & status quest)
 5. `GET /quests/today` — Daily Quest hari ini (dibuat AI saat pertama dibuka, ±2 detik)
 6. `GET /exercises` — daftar gerakan beserta `id`-nya
 7. `POST /workouts` — mulai sesi latihan → `POST /workouts/{id}/sets` tiap set → `POST /workouts/{id}/selesai`
@@ -207,6 +215,6 @@ tanpa itu tabel bisa dibaca siapa saja lewat Supabase Data API. Tes `test_semua_
 - [x] Fase 2 — AI service (chat streaming, konteks user, pencarian fakta, generator quest)
 - [x] Fase 3 — Leveling engine (catat latihan, progres quest, XP, level, rank, streak)
 - [x] Fase 4 — Frontend dasar (tema "Sistem", login/register, onboarding Awakening, dashboard sementara)
-- [ ] Fase 5 — Status Window lengkap, Quest Board, Workout Logger, jadwal
+- [x] Fase 5 — Status Window lengkap, Quest Board, Workout Logger, jadwal
 - [ ] Fase 6 — Chat UI, nutrisi, grafik progres
 - [ ] Fase 7 — Polish & deploy

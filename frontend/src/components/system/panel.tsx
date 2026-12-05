@@ -3,6 +3,8 @@
 import { cn } from "cn";
 import { motion } from "motion/react";
 
+import { Button } from "@/components/ui/button";
+
 /** Jendela "Sistem": kaca gelap dengan garis neon dan judul bergaya terminal. */
 export function SystemPanel({
   judul,
@@ -81,6 +83,20 @@ export function MemuatSistem({ pesan = "Menghubungkan ke Sistem..." }: { pesan?:
   return (
     <div className="flex flex-1 items-center justify-center p-6">
       <p className="sys-text animate-pulse text-sm text-neon text-glow">{pesan}</p>
+    </div>
+  );
+}
+
+/** Panel error koneksi dengan tombol coba lagi. */
+export function KoneksiTerputus({ pesan, onUlang }: { pesan?: string; onUlang: () => void }) {
+  return (
+    <div className="mx-auto flex w-full max-w-lg flex-1 items-center px-4 py-10">
+      <SystemPanel judul="Koneksi Terputus" className="w-full">
+        <PesanGalat>{pesan ?? "Gagal memuat data"}</PesanGalat>
+        <Button className="mt-4 h-10 w-full font-semibold" onClick={onUlang}>
+          Coba lagi
+        </Button>
+      </SystemPanel>
     </div>
   );
 }

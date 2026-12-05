@@ -103,3 +103,30 @@ class XpEventOut(BaseModel):
     jumlah: int
     keterangan: str | None
     created_at: datetime
+
+
+class GerakanJadwalOut(BaseModel):
+    id: int
+    nama: str
+    set: int          # sudah dibatasi sesuai rank
+    rep: str
+
+
+class HariJadwalOut(BaseModel):
+    indeks: int                    # 0 = Senin
+    hari: str
+    tanggal: date
+    split: str | None              # None = rest day (Recovery Quest)
+    gerakan: list[GerakanJadwalOut]
+    hari_ini: bool
+    jumlah_set: int                # set yang sudah dicatat di tanggal itu
+    status_quest: str | None       # status daily quest tanggal itu (kalau sudah dibuka)
+
+
+class JadwalOut(BaseModel):
+    program: str
+    deskripsi_program: str
+    rank: str
+    maks_set: int
+    minggu_mulai: date             # Senin minggu ini (zona waktu user)
+    hari: list[HariJadwalOut]

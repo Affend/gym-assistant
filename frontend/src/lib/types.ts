@@ -53,3 +53,117 @@ export type Status = {
 
 export type AwakeningIn = { pushup_maks: number | null; plank_detik: number | null };
 export type AwakeningOut = { stat_awal: Stats; status: Status };
+
+// --- Leveling: hadiah dari setiap aksi (schemas/hadiah.py) ---
+
+export type XpItem = { sumber: string; jumlah: number; keterangan: string | null };
+
+export type Hadiah = {
+  xp_didapat: number;
+  rincian: XpItem[];
+  level: number;
+  level_up: boolean;
+  rank: string;
+  rank_up: boolean;
+  stat_naik: Partial<Stats>;
+  quest_selesai: { id: number; tipe: string; judul: string; xp_reward: number }[];
+  streak_hari: number;
+  siap_ujian_rank: boolean;
+};
+
+export type XpEvent = XpItem & { created_at: string };
+
+// --- Quest (schemas/quest.py) ---
+
+export type Tugas = {
+  nama: string;
+  exercise_id: number | null;
+  target_set: number | null;
+  target_rep: string | null;
+  target: number | null;
+  satuan: string | null;
+};
+
+export type Progres = { nilai: number; target: number; tuntas: boolean };
+
+export type Quest = {
+  id: number;
+  tipe: "daily" | "penalti" | "ujian_rank" | string;
+  jenis: "latihan" | "recovery" | "ujian" | string;
+  split: string | null;
+  judul: string;
+  deskripsi: string | null;
+  tugas: Tugas[];
+  progres: Progres[];
+  persen: number;
+  xp_reward: number;
+  status: "aktif" | "selesai" | "gagal" | "kadaluarsa" | string;
+  dibuat_ai: boolean;
+  tanggal: string;
+  berakhir_at: string | null;
+  selesai_at: string | null;
+};
+
+// --- Workout (schemas/workout.py) ---
+
+export type Gerakan = { id: number; nama: string; kategori: string; set: number; rep: string };
+
+export type SetLatihan = {
+  id: number;
+  exercise_id: number;
+  nama: string;
+  kategori: string;
+  set_ke: number;
+  rep: number | null;
+  beban_kg: number | null;
+  durasi_detik: number | null;
+  created_at: string;
+};
+
+export type Sesi = {
+  id: number;
+  mulai: string;
+  selesai: string | null;
+  split_hari: string | null;
+  catatan: string | null;
+  sets: SetLatihan[];
+};
+
+export type SesiRingkas = {
+  id: number;
+  mulai: string;
+  selesai: string | null;
+  split_hari: string | null;
+  catatan: string | null;
+  jumlah_set: number;
+  volume_kg: number;
+};
+
+export type SetIn = {
+  exercise_id: number;
+  rep: number | null;
+  beban_kg: number | null;
+  durasi_detik: number | null;
+};
+
+// --- Jadwal mingguan (GET /me/jadwal) ---
+
+export type HariJadwal = {
+  indeks: number;
+  hari: string;
+  tanggal: string;
+  split: string | null;
+  gerakan: { id: number; nama: string; set: number; rep: string }[];
+  hari_ini: boolean;
+  jumlah_set: number;
+  status_quest: string | null;
+};
+
+export type Jadwal = {
+  program: string;
+  deskripsi_program: string;
+  rank: string;
+  maks_set: number;
+  minggu_mulai: string;
+  hari: HariJadwal[];
+};

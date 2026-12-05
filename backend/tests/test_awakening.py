@@ -23,6 +23,7 @@ def test_hasil_tes_jadi_patokan_rekor(gym, jam):
     gym.c.post("/me/awakening", json={"pushup_maks": 20, "plank_detik": 60})
     [sesi] = gym.c.get("/workouts").json()
     assert sesi["jumlah_set"] == 2 and sesi["selesai"] is not None
+    assert sesi["catatan"] == "Tes Awakening"
 
     jam.maju(days=1)
     s = gym.mulai()

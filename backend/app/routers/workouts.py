@@ -79,7 +79,7 @@ def riwayat(user: OnboardedUser, db: DbSession, limit: int = 20):
     ).all()
     return [
         SesiRingkasOut(id=s.id, mulai=s.mulai, selesai=s.selesai, split_hari=s.split_hari,
-                       jumlah_set=n, volume_kg=float(volume))
+                       catatan=s.catatan, jumlah_set=n, volume_kg=float(volume))
         for s, n, volume in rows
     ]
 

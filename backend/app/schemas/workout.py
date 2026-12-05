@@ -72,6 +72,7 @@ class SesiRingkasOut(BaseModel):
     mulai: datetime
     selesai: datetime | None
     split_hari: str | None
+    catatan: str | None
     jumlah_set: int
     volume_kg: float     # total beban x rep
 

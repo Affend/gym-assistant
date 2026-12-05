@@ -26,6 +26,37 @@ if TEST_DATABASE_URL:
     os.environ["COOKIE_SECURE"] = "false"
 
 
+@pytest.fixture(autouse=True)
+def tanpa_ollama(monkeypatch):
+    """Tes tidak pernah memanggil Ollama asli: hasilnya harus pasti dan cepat.
+    Tes yang butuh jawaban AI mengganti fungsi terkait dengan versi palsu."""
+    import requests
+
+    from app.services import ai, retrieval
+
+    def embed_mati(texts):
+        raise requests.ConnectionError("Ollama dimatikan di tes")
+
+    def post_mati(payload, *, stream):
+        raise ai.OllamaError("Ollama dimatikan di tes")
+
+    monkeypatch.setattr(retrieval, "embed", embed_mati)
+    monkeypatch.setattr(ai, "_post", post_mati)
+    retrieval.reset_index()
+    yield
+    retrieval.reset_index()
+
+
+@pytest.fixture
+def data_seed(monkeypatch):
+    """Data gym dari seed (tanpa database), untuk tes yang tidak butuh Postgres."""
+    import app.data as data_mod
+
+    data = data_mod._from_seed()
+    monkeypatch.setattr(data_mod, "_data", data)
+    return data
+
+
 @pytest.fixture(scope="session")
 def database():
     if not TEST_DATABASE_URL:
@@ -71,3 +102,10 @@ def logged_in(client):
     r = client.post("/auth/register", json=AKUN)
     assert r.status_code == 201, r.text
     return client
+
+
+@pytest.fixture
+def onboarded(logged_in):
+    r = logged_in.put("/me/profile", json=PROFIL)
+    assert r.status_code == 200, r.text
+    return logged_in

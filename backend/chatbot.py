@@ -1,16 +1,16 @@
 """
 =========================================================================
- GYMBOT CHATBOT (CLI) — Ollama + data gym dari database
+ GYMBOT CHATBOT (CLI) — Ollama + data gym
 =========================================================================
 CARA PAKAI (dari folder backend):
 
-  Mode Ollama (default, jawaban natural dari AI lokal):
+  Mode Ollama (default, jawaban AI muncul langsung saat diketik model):
       python chatbot.py
 
-  Mode demo (tanpa Ollama, tampil data mentah):
+  Mode demo (tanpa Ollama, tampilkan fakta yang ditemukan untuk pertanyaan):
       $env:CHAT_MODE="demo"; python chatbot.py
 
-  Mode FastAPI (lewat server: uvicorn app.main:app):
+  Mode FastAPI (lewat endpoint publik POST /chat, rule-based):
       $env:CHAT_MODE="fastapi"; python chatbot.py
 =========================================================================
 """
@@ -22,11 +22,14 @@ import requests
 from app.config import get_settings
 from app.data import load_data
 from app.data.repository import DataLoadError
-from app.services.ai import bangun_konteks, tanya_ollama
+from app.services.ai import OllamaError, stream_chat
 from app.services.gym import generate_weekly_schedule, print_jadwal
+from app.services.prompts import build_messages
+from app.services.retrieval import catatan_untuk
 
 CHAT_MODE = os.environ.get("CHAT_MODE", "ollama")
 FASTAPI_URL = os.environ.get("FASTAPI_URL", "http://localhost:8000/chat")
+RIWAYAT_MAKS = 10
 
 
 def _via_fastapi(query: str) -> str:
@@ -40,12 +43,19 @@ def _via_fastapi(query: str) -> str:
         )
 
 
-def jawab(query: str) -> str:
-    if CHAT_MODE == "ollama":
-        return tanya_ollama(query)
-    if CHAT_MODE == "fastapi":
-        return _via_fastapi(query)
-    return bangun_konteks(query) or "Tidak ada data relevan di dataset untuk pertanyaan ini."
+def _via_ollama(query: str, riwayat: list[dict]) -> None:
+    """Cetak jawaban sambil diketik model, lalu simpan ke riwayat (multi-turn)."""
+    messages = build_messages(query, catatan=catatan_untuk(query) or None, riwayat=riwayat[-RIWAYAT_MAKS:])
+    jawaban = []
+    try:
+        for potongan in stream_chat(messages):
+            print(potongan, end="", flush=True)
+            jawaban.append(potongan)
+    except OllamaError as e:
+        print(e)
+        return
+    print()
+    riwayat += [{"role": "user", "content": query}, {"role": "assistant", "content": "".join(jawaban)}]
 
 
 def chat_loop():
@@ -53,7 +63,7 @@ def chat_loop():
     mode_label = {
         "ollama": f"Ollama ({get_settings().ollama_model}) — AI lokal",
         "fastapi": "FastAPI server lokal",
-        "demo": "Demo — tampilkan data dataset",
+        "demo": "Demo — tampilkan fakta yang ditemukan",
     }.get(CHAT_MODE, CHAT_MODE)
 
     print("=" * 65)
@@ -62,12 +72,13 @@ def chat_loop():
     print("=" * 65)
     print("  Contoh pertanyaan:")
     print("  - apa itu diet body contest?")
-    print("  - protein dada ayam berapa?")
-    print("  - bedanya bulking vs bulking contest prep apa?")
+    print("  - gue mau turunin berat badan, program apa?")
+    print("  - makanan tinggi protein selain daging apa aja?")
     print("  - jadwal diet_body_contest 70")
     print("  Ketik 'exit' untuk keluar")
     print("=" * 65)
 
+    riwayat: list[dict] = []
     while True:
         try:
             query = input("\nKamu: ").strip()
@@ -92,7 +103,12 @@ def chat_loop():
                 continue
 
         print("\nGymBot: ", end="", flush=True)
-        print(jawab(query))
+        if CHAT_MODE == "ollama":
+            _via_ollama(query, riwayat)
+        elif CHAT_MODE == "fastapi":
+            print(_via_fastapi(query))
+        else:
+            print(catatan_untuk(query) or "Tidak ada fakta relevan untuk pertanyaan ini.")
 
 
 if __name__ == "__main__":

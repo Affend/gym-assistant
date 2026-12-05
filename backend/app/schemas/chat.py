@@ -1,0 +1,30 @@
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, StringConstraints
+
+Pesan = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class ChatIn(BaseModel):
+    pesan: Pesan
+    # Kosongkan untuk memulai percakapan baru.
+    conversation_id: uuid.UUID | None = None
+
+
+class ConversationOut(BaseModel):
+    id: uuid.UUID
+    judul: str | None
+    updated_at: datetime
+
+
+class MessageOut(BaseModel):
+    id: int
+    role: str
+    isi: str
+    created_at: datetime
+
+
+class ConversationDetail(ConversationOut):
+    pesan: list[MessageOut]

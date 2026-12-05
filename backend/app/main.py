@@ -8,8 +8,8 @@ CARA JALANKAN (dari folder backend):
 CARA TEST browser:
     http://localhost:8000/docs
 
-/chat di sini masih rule-based (tanpa LLM). Chat lewat Ollama + streaming
-dipasang di Fase 2.
+POST /chat di sini rule-based (tanpa LLM, tanpa login) untuk demo cepat.
+Chat GymBot asli (Ollama, streaming, tahu profil user) ada di POST /chat/stream.
 =========================================================================
 """
 
@@ -21,8 +21,9 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.data import get_data, load_data
-from app.routers import auth, profile
+from app.routers import auth, chat as chat_router, profile, quests
 from app.security import check_auth_config
+from app.services.retrieval import panaskan_index
 from app.services.gym import (
     cari_faq, cari_program, cari_makanan_relevan, generate_weekly_schedule,
 )
@@ -35,13 +36,14 @@ async def lifespan(_: FastAPI):
     if get_settings().database_url:
         check_auth_config()
     load_data()
+    panaskan_index()
     yield
 
 
 app = FastAPI(
     title="GymBot API",
     description="API chatbot gym & nutrisi",
-    version="2.3.0",
+    version="2.4.0",
     lifespan=lifespan,
 )
 
@@ -56,6 +58,8 @@ app.add_middleware(
 
 app.include_router(auth.router)
 app.include_router(profile.router)
+app.include_router(chat_router.router)
+app.include_router(quests.router)
 
 
 class ChatRequest(BaseModel):

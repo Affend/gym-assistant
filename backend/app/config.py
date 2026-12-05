@@ -24,11 +24,17 @@ class Settings(BaseSettings):
     # Kosongkan untuk mode offline — data diambil dari app/data/seed_data.py.
     database_url: str | None = None
 
-    ollama_url: str = "http://localhost:11434"
+    ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = "gymbot"
+    # Model embedding untuk pencarian makna (kosongkan untuk pakai kata kunci saja).
+    ollama_embed_model: str = "qwen3-embedding:0.6b"
+    # Jumlah pesan terakhir dalam satu percakapan yang ikut dikirim ke model.
+    chat_history_limit: int = 10
 
     # Modelfile adalah satu-satunya sumber kepribadian GymBot (blok SYSTEM).
     modelfile_path: Path = ROOT_DIR / "ai" / "Modelfile"
+    # Contoh percakapan; baris dengan "fewshot": true ikut dikirim sebagai contoh gaya jawaban.
+    training_data_path: Path = ROOT_DIR / "ai" / "training_data.jsonl"
 
     # --- Auth ---
     # Kunci rahasia untuk menandatangani token login (minimal 32 karakter).

@@ -1,0 +1,122 @@
+"""Pencarian fakta (kata kunci + makna) dengan embedder palsu — tanpa Ollama & database."""
+
+import pytest
+import requests
+
+from app.services import retrieval
+from app.services.retrieval import SemanticIndex, build_chunks, cari_fakta, catatan_untuk
+
+# Embedder palsu: tiap dimensi = satu "makna". Teks yang menyebut salah satu kata
+# dalam kelompok yang sama dianggap mirip — meniru embedding asli untuk parafrase.
+MAKNA = [
+    ("program cutting", "kegendutan"),
+    ("dada ayam",),
+    ("tempe", "protein nabati"),
+]
+
+
+def embed_palsu(texts):
+    vektor = []
+    for t in texts:
+        t = t.lower()
+        vektor.append([1.0 if any(k in t for k in kelompok) else 0.0 for kelompok in MAKNA] + [0.05])
+    return vektor
+
+
+@pytest.fixture
+def embedder(monkeypatch, data_seed):
+    panggilan = []
+
+    def embed(texts):
+        panggilan.append(len(texts))
+        return embed_palsu(texts)
+
+    monkeypatch.setattr(retrieval, "embed", embed)
+    return panggilan
+
+
+def kunci(query):
+    return [c.kunci for c in cari_fakta(query)]
+
+
+def test_chunk_mencakup_semua_data(data_seed):
+    chunks = build_chunks(data_seed)
+    jumlah = len(data_seed.foods) + len(data_seed.programs) + len(data_seed.exercises) + len(data_seed.faq)
+    assert len(chunks) == jumlah
+    assert len({c.kunci for c in chunks}) == jumlah
+    assert all(c.fakta and c.teks_embed for c in chunks)
+
+
+def test_makna_menemukan_parafrase(embedder):
+    query = "kegendutan nih bro"
+    # Prasyarat: kata kunci saja TIDAK menemukan program cutting untuk kalimat ini.
+    assert "program:cutting" not in [c.kunci for c in retrieval._cari_kata_kunci(query)]
+    assert "program:cutting" in kunci(query)
+
+
+def test_kata_kunci_duluan_dan_tanpa_duplikat(embedder):
+    hasil = kunci("protein dada ayam berapa?")
+    assert hasil[0] == "makanan:dada_ayam"
+    assert hasil.count("makanan:dada_ayam") == 1
+    assert len(hasil) <= retrieval.TOP_K + 2
+    assert "Dada Ayam (per 100g): 165 kkal, protein 31 g" in catatan_untuk("protein dada ayam berapa?")
+
+
+def test_embedding_mati_pakai_kata_kunci_dan_tidak_dicoba_terus(monkeypatch, data_seed):
+    panggilan = []
+
+    def embed_rusak(texts):
+        panggilan.append(1)
+        raise requests.ConnectionError("mati")
+
+    monkeypatch.setattr(retrieval, "embed", embed_rusak)
+    assert kunci("protein dada ayam") == kunci("protein dada ayam")
+    assert "makanan:dada_ayam" in kunci("protein dada ayam")
+    assert len(panggilan) == 1, "index gagal seharusnya tidak dibangun ulang tiap pertanyaan"
+
+    retrieval.reset_index()
+    kunci("protein dada ayam")
+    assert len(panggilan) == 2
+
+
+def test_index_dibangun_sekali(embedder):
+    kunci("tempe")
+    kunci("dada ayam")
+    # 1x embed semua chunk + 1x embed tiap pertanyaan
+    assert len(embedder) == 3
+    assert embedder[0] > 50
+
+
+def test_semantic_index_min_score_margin_top_k():
+    chunks = [retrieval.Chunk(str(i), str(i), str(i)) for i in range(4)]
+    # cosine terhadap [1, 0]: 1.0, 0.96, 0.8, 0.0
+    index = SemanticIndex(chunks, [[1, 0], [0.96, 0.28], [0.8, 0.6], [0, 1]])
+
+    def cari(qv, **kw):
+        return [c.kunci for _, c in index.search(qv, **kw)]
+
+    assert cari([1, 0], top_k=2, min_score=0.5, margin=1) == ["0", "1"]          # top_k
+    assert cari([1, 0], top_k=4, min_score=0.5, margin=1) == ["0", "1", "2"]     # min_score
+    assert cari([1, 0], top_k=4, min_score=0.5, margin=0.1) == ["0", "1"]        # dekat yang terbaik saja
+    assert cari([0.3, -1], top_k=4, min_score=0.5) == []                          # semua jauh
+
+
+def test_index_dibangun_di_latar_tidak_menahan_request(monkeypatch, data_seed):
+    import threading
+
+    mulai, lanjut = threading.Event(), threading.Event()
+
+    def embed_lambat(texts):
+        if len(texts) > 1:          # membangun index
+            mulai.set()
+            lanjut.wait(5)
+        return embed_palsu(texts)
+
+    monkeypatch.setattr(retrieval, "embed", embed_lambat)
+    retrieval.panaskan_index()
+    assert mulai.wait(5)
+    # Selama index dibangun, pencarian tetap jalan dengan kata kunci (tidak ikut menunggu).
+    assert retrieval.get_index(tunggu=False) is None
+    assert "makanan:dada_ayam" in kunci("protein dada ayam")
+    lanjut.set()
+    assert retrieval.get_index() is not None

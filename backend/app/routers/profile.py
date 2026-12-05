@@ -1,54 +1,32 @@
 """Profil tubuh (onboarding) dan Status Window leveling milik user yang login."""
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
-
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
-from app.constants import AKTIVITAS
 from app.deps import CurrentUser, DbSession
 from app.models import BodyMeasurement, Program, User, UserProfile
-from app.schemas.profile import ProfileIn, ProfileOut, StatsOut, StatusOut, hitung_usia
-from app.services.gym import hitung_tdee
+from app.schemas.profile import ProfileIn, ProfileOut, StatsOut, StatusOut
+from app.services import profile as profile_svc
 from app.services.leveling import level_dari_xp, level_minimal_ujian, rank_berikutnya
 
 router = APIRouter(prefix="/me", tags=["profil & status"])
 
 
-def _hari_ini(zona_waktu: str):
-    return datetime.now(ZoneInfo(zona_waktu)).date()
-
-
-def _berat_terbaru(db: DbSession, user: User) -> float:
-    berat = db.scalar(
-        select(BodyMeasurement.berat_kg)
-        .where(BodyMeasurement.user_id == user.id)
-        .order_by(BodyMeasurement.tanggal.desc())
-        .limit(1)
-    )
-    return float(berat)
-
-
 def _profile_out(db: DbSession, user: User) -> ProfileOut:
-    p = user.profile
-    berat = _berat_terbaru(db, user)
-    usia = hitung_usia(p.tanggal_lahir, _hari_ini(p.zona_waktu))
-    tinggi = float(p.tinggi_cm)
-    tdee = hitung_tdee(berat, tinggi, usia, p.jenis_kelamin, AKTIVITAS[p.aktivitas])
+    p, r = user.profile, profile_svc.ringkas_profil(db, user)
     return ProfileOut(
         jenis_kelamin=p.jenis_kelamin,
         tanggal_lahir=p.tanggal_lahir,
-        usia=usia,
-        tinggi_cm=tinggi,
-        berat_kg=berat,
+        usia=r.usia,
+        tinggi_cm=r.tinggi_cm,
+        berat_kg=r.berat_kg,
         aktivitas=p.aktivitas,
         program=p.program.key_name,
         zona_waktu=p.zona_waktu,
-        tdee_estimasi=round(tdee),
-        target_kalori_harian=round(tdee * float(p.program.kalori_multiplier)),
-        target_protein_harian_g=round(berat * float(p.program.protein_per_kg)),
+        tdee_estimasi=round(r.tdee),
+        target_kalori_harian=r.target_kalori,
+        target_protein_harian_g=r.target_protein,
     )
 
 
@@ -89,7 +67,7 @@ def put_profile(body: ProfileIn, user: CurrentUser, db: DbSession):
 
     # Satu pengukuran per hari: timbang dua kali di hari yang sama = menimpa.
     stmt = insert(BodyMeasurement).values(
-        user_id=user.id, tanggal=_hari_ini(body.zona_waktu), berat_kg=body.berat_kg
+        user_id=user.id, tanggal=profile_svc.hari_ini(body.zona_waktu), berat_kg=body.berat_kg
     )
     db.execute(stmt.on_conflict_do_update(
         index_elements=["user_id", "tanggal"], set_={"berat_kg": stmt.excluded.berat_kg}

@@ -1,73 +1,80 @@
-"""GymBot AI: ambil data relevan dari dataset (RETRIEVE) lalu kirim ke Ollama (GENERATE)."""
+"""Panggilan ke Ollama: chat (streaming) dan output JSON terstruktur."""
+
+import json
+from collections.abc import Iterator
 
 import requests
 
 from app.config import get_settings
-from app.data import get_data
-from app.services.gym import cari_faq, cari_makanan_relevan, cari_program
-from app.services.prompts import build_system_prompt
+from app.services.prompts import build_messages
+from app.services.retrieval import catatan_untuk
 
 
-def bangun_konteks(query: str) -> str:
-    """Kumpulkan data spesifik dari dataset berdasarkan pertanyaan user."""
-    bagian = []
+class OllamaError(RuntimeError):
+    """Pesan error yang aman ditampilkan ke user."""
 
-    prog_cocok = cari_program(query)
-    if prog_cocok:
-        nama = prog_cocok[0]
-        p = get_data().programs[nama]
-        split_str = ", ".join(g or "istirahat" for g in p["split_latihan"])
-        bagian.append(
-            f"Program relevan — {nama}:\n"
-            f"Deskripsi: {p['deskripsi']}\n"
-            f"Protein target: {p['protein_per_kg']} g/kg\n"
-            f"Kalori: {'surplus' if p['kalori_multiplier'] > 1 else 'defisit'} "
-            f"{abs(round((p['kalori_multiplier'] - 1) * 100))}% dari TDEE\n"
-            f"Makan: {p['meals_per_day']}x sehari\n"
-            f"Split latihan: {split_str}"
+
+def _post(payload: dict, *, stream: bool) -> requests.Response:
+    s = get_settings()
+    try:
+        r = requests.post(f"{s.ollama_url}/api/chat", json=payload, stream=stream, timeout=(5, 120))
+    except requests.ConnectionError as e:
+        raise OllamaError(
+            f"Ollama tidak bisa dihubungi di {s.ollama_url}. "
+            "Pastikan Ollama jalan (ikon di system tray Windows, atau jalankan: ollama serve)."
+        ) from e
+    except requests.Timeout as e:
+        raise OllamaError("Ollama terlalu lama merespons. Coba lagi sebentar.") from e
+    if r.status_code == 404:
+        raise OllamaError(
+            f"Model '{payload['model']}' belum ada di Ollama. Buat dulu dari root proyek: python ai/finetune.py"
         )
+    if not r.ok:
+        raise OllamaError(f"Ollama error {r.status_code}: {r.text[:200]}")
+    return r
 
-    makanan = cari_makanan_relevan(query, top_n=3)
-    if makanan:
-        baris = [
-            f"- {n.replace('_', ' ').title()}: {d['protein']}g protein, "
-            f"{d['karbo']}g karbo, {d['lemak']}g lemak, {d['kalori']} kkal/{d['unit']}"
-            for n, d in makanan
-        ]
-        bagian.append("Gizi makanan relevan:\n" + "\n".join(baris))
 
-    faq = cari_faq(query, top_n=2)
-    if faq:
-        bagian.append("Referensi FAQ:\n" + "\n".join(f"- {f}" for f in faq))
+def stream_chat(messages: list[dict], options: dict | None = None) -> Iterator[str]:
+    """Kirim percakapan ke model chat dan hasilkan jawabannya potong demi potong."""
+    payload = {"model": get_settings().ollama_model, "messages": messages, "stream": True}
+    if options:
+        payload["options"] = options
+    with _post(payload, stream=True) as r:
+        try:
+            for line in r.iter_lines():
+                if not line:
+                    continue
+                chunk = json.loads(line)
+                if "error" in chunk:
+                    raise OllamaError(f"Ollama error: {chunk['error']}")
+                potongan = chunk.get("message", {}).get("content", "")
+                if potongan:
+                    yield potongan
+                if chunk.get("done"):
+                    return
+        except requests.RequestException as e:
+            raise OllamaError("Koneksi ke Ollama terputus di tengah jawaban.") from e
 
-    return "\n\n".join(bagian)
+
+def chat_json(messages: list[dict], schema: dict, options: dict | None = None) -> dict:
+    """Minta model menjawab dalam bentuk JSON yang mengikuti `schema` (structured output Ollama)."""
+    payload = {
+        "model": get_settings().ollama_model,
+        "messages": messages,
+        "stream": False,
+        "format": schema,
+        "options": options or {"temperature": 0.3},
+    }
+    r = _post(payload, stream=False)
+    try:
+        return json.loads(r.json()["message"]["content"])
+    except (KeyError, ValueError) as e:
+        raise OllamaError("Model tidak mengembalikan JSON yang valid.") from e
 
 
 def tanya_ollama(query: str) -> str:
-    """Kirim pertanyaan ke model Ollama dengan system prompt + konteks spesifik."""
-    settings = get_settings()
-    konteks = bangun_konteks(query)
-    pesan_user = f"Data spesifik untuk pertanyaan ini:\n{konteks}\n\nPertanyaan: {query}" if konteks else query
-
+    """Satu pertanyaan tanpa riwayat & tanpa profil user (dipakai CLI dan tes cepat)."""
     try:
-        r = requests.post(
-            f"{settings.ollama_url}/api/chat",
-            json={
-                "model": settings.ollama_model,
-                "messages": [
-                    {"role": "system", "content": build_system_prompt()},
-                    {"role": "user", "content": pesan_user},
-                ],
-                "stream": False,
-            },
-            timeout=120,
-        )
-        r.raise_for_status()
-        return r.json()["message"]["content"]
-    except requests.exceptions.ConnectionError:
-        return (
-            f"Ollama tidak bisa dihubungi di {settings.ollama_url}.\n"
-            "Pastikan Ollama sudah jalan (cek system tray Windows, atau jalankan: ollama serve)."
-        )
-    except requests.exceptions.HTTPError as e:
-        return f"Ollama error: {e}. Sudah buat modelnya? Jalankan: python ai/finetune.py"
+        return "".join(stream_chat(build_messages(query, catatan=catatan_untuk(query) or None)))
+    except OllamaError as e:
+        return str(e)

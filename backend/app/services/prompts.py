@@ -1,12 +1,28 @@
 """
-System prompt GymBot — SATU sumber.
+Prompt GymBot.
 
 Kepribadian (cara bicara + batas topik) hanya ditulis di blok SYSTEM pada
-ai/Modelfile. Backend membaca blok itu lalu menambahkan data gym + aturan
-pemakaian data. Ini perlu karena system prompt yang dikirim di request API
-Ollama MENGGANTIKAN SYSTEM bawaan Modelfile, bukan menambahkannya.
+ai/Modelfile. Backend membaca blok itu lalu menambahkan pengetahuan gym,
+profil user, dan catatan yang relevan. Ini perlu karena system prompt yang
+dikirim lewat API Ollama MENGGANTIKAN SYSTEM bawaan Modelfile.
+
+Susunan pesan ke model:
+  1. system    : persona + pengetahuan + profil user + fakta relevan
+                 + contoh gaya jawaban (baris "fewshot": true di training_data.jsonl)
+  2. riwayat   : pesan-pesan terakhir di percakapan ini
+  3. user      : pertanyaan sekarang (tanpa tambahan apa pun)
+
+Contoh gaya jawaban sengaja ditaruh di system, bukan sebagai giliran chat:
+kalau dikirim sebagai obrolan, model mengira itu percakapan sebelumnya lalu
+menjawab "Sekali lagi..." / "Maaf lagi...".
+
+Catatan: model kecil (3B) cenderung mengulang kalimat aturan ke dalam jawaban
+("...bilang belum ada di database"). Karena itu data diletakkan di system
+prompt sebagai "pengetahuanmu sendiri", bukan ditempel ke pertanyaan user,
+dan aturannya ditulis sesedikit mungkin.
 """
 
+import json
 import re
 from functools import lru_cache
 
@@ -32,55 +48,87 @@ def load_persona() -> str:
     return m.group(1).strip()
 
 
-def build_training_context(data: GymData) -> str:
+@lru_cache
+def load_fewshot() -> tuple[dict, ...]:
+    """Pasangan tanya-jawab bertanda "fewshot": true di training_data.jsonl."""
+    path = get_settings().training_data_path
+    if not path.exists():
+        return ()
+    pesan: list[dict] = []
+    for baris in path.read_text(encoding="utf-8").splitlines():
+        if not baris.strip():
+            continue
+        contoh = json.loads(baris)
+        if contoh.get("fewshot"):
+            pesan.extend({"role": m["role"], "content": m["content"]} for m in contoh["messages"])
+    return tuple(pesan)
+
+
+def build_knowledge_summary(data: GymData) -> str:
     """Ringkasan program & makanan yang selalu dikirim ke model."""
     program_lines = []
     for nama, p in data.programs.items():
+        arah = "surplus" if p["kalori_multiplier"] > 1 else "defisit"
+        persen = abs(round((p["kalori_multiplier"] - 1) * 100))
         program_lines.append(
-            f"- {nama}: {p['deskripsi']} "
-            f"(protein {p['protein_per_kg']}g/kg, "
-            f"kalori {'surplus' if p['kalori_multiplier'] > 1 else 'defisit'} "
-            f"{abs(round((p['kalori_multiplier'] - 1) * 100))}%, "
-            f"{p['meals_per_day']}x makan/hari)"
+            f"- {nama}: {p['deskripsi']} (kalori {arah} {persen}% dari TDEE, "
+            f"protein {p['protein_per_kg']} g/kg, {p['meals_per_day']}x makan/hari)"
         )
 
-    kategori_summary: dict[str, list[str]] = {}
+    per_kategori: dict[str, list[str]] = {}
     for nama, f in data.foods.items():
-        kategori_summary.setdefault(f["kategori"], []).append(nama.replace("_", " "))
-    makanan_lines = [f"- {kat.title()}: {', '.join(items)}" for kat, items in kategori_summary.items()]
+        per_kategori.setdefault(f["kategori"], []).append(nama.replace("_", " "))
+    makanan_lines = [f"- {kat.title()}: {', '.join(items)}" for kat, items in per_kategori.items()]
 
-    return f"""
-=== DATA TRAINING GYM ASSISTANT ===
-
-PROGRAM YANG TERSEDIA:
-{chr(10).join(program_lines)}
-
-DATABASE MAKANAN:
-{chr(10).join(makanan_lines)}
-
-PENGETAHUAN UMUM GYM:
-- Kebutuhan protein: 1.6-2.6 g/kg berat badan tergantung program
-- TDEE dihitung dari BMR x tingkat aktivitas (rumus Mifflin-St Jeor)
-- Bulking = surplus kalori + latihan beban progresif
-- Cutting = defisit kalori + protein tinggi + kardio
-- Diet body contest = defisit terkontrol + protein sangat tinggi + kardio rutin
-- Bulking contest prep = surplus kecil + protein tinggi + kardio 2x seminggu (lean bulk)
-- Rest day minimal 1x seminggu untuk pemulihan otot
-- Karbo kompleks 1-2 jam sebelum latihan untuk energi optimal
-- Whey protein & creatine adalah suplemen yang terbukti ilmiah efektif
-=================================
-"""
+    return "\n".join([
+        "Program latihan yang kamu kenal:",
+        *program_lines,
+        "",
+        "Makanan yang kamu tahu nilai gizinya:",
+        *makanan_lines,
+        "",
+        "Pegangan umum: protein 1.6-2.6 g/kg tergantung program; TDEE = BMR (Mifflin-St Jeor) x aktivitas; "
+        "rest day minimal 1x seminggu; karbo kompleks 1-2 jam sebelum latihan; "
+        "whey dan creatine suplemen yang terbukti, tapi tidak wajib.",
+    ])
 
 
-ATURAN_DATA = """
-ATURAN PEMAKAIAN DATA:
-- Gunakan data di atas sebagai referensi utama
-- Kalau ditanya program spesifik, sebutkan detail protein, kalori, dan split latihannya
-- Kalau ditanya makanan spesifik, sebutkan nilai gizinya
-- Kalau tidak ada datanya, jujur bilang belum ada di database
-"""
+def _format_contoh(fewshot: tuple[dict, ...]) -> str:
+    baris = []
+    for m in fewshot:
+        label = "Teman" if m["role"] == "user" else "GymBot"
+        baris.append(f"{label}: {m['content']}")
+    return "\n".join(baris)
 
 
-def build_system_prompt() -> str:
-    """Persona (dari Modelfile) + data gym + aturan pemakaian data."""
-    return f"{load_persona()}\n{build_training_context(get_data())}\n{ATURAN_DATA}"
+def build_system_prompt(user_context: str | None = None, catatan: str | None = None) -> str:
+    bagian = [
+        load_persona(),
+        "Semua informasi di bawah ini adalah pengetahuanmu sendiri. Pakai angkanya persis, "
+        "seperti teman yang sudah hafal. Kalau angkanya tidak ada di sini, bilang kamu kurang yakin.",
+        "### PENGETAHUAN GYM\n" + build_knowledge_summary(get_data()),
+    ]
+    if user_context:
+        bagian.append("### TENTANG TEMAN NGOBROLMU\n" + user_context)
+    if catatan:
+        bagian.append("### FAKTA YANG PALING NYAMBUNG DENGAN PERTANYAANNYA\n" + catatan)
+    contoh = load_fewshot()
+    if contoh:
+        # Ditaruh di system (bukan sebagai riwayat chat) supaya model tidak mengira
+        # contoh ini obrolan sebelumnya ("Sekali lagi...").
+        bagian.append("### CONTOH GAYA JAWABANMU (bukan obrolan sebelumnya)\n" + _format_contoh(contoh))
+    return "\n\n".join(bagian)
+
+
+def build_messages(
+    pertanyaan: str,
+    *,
+    catatan: str | None = None,
+    user_context: str | None = None,
+    riwayat: list[dict] | None = None,
+) -> list[dict]:
+    return [
+        {"role": "system", "content": build_system_prompt(user_context, catatan)},
+        *(riwayat or []),
+        {"role": "user", "content": pertanyaan},
+    ]

@@ -17,8 +17,9 @@
 FROM llama3.2
 
 # Suhu generasi — makin tinggi makin kreatif, makin rendah makin konsisten
-# 0.7 = keseimbangan antara natural dan akurat untuk chatbot gym
-PARAMETER temperature 0.7
+# 0.55 = hasil uji Fase 2: 0.7 terlalu melantur, 0.4 kaku ("Tentu saja...") dan
+# menyalin format data mentah. Fitur lain bisa menimpa lewat "options" (mis. quest 0.6).
+PARAMETER temperature 0.55
 
 # Panjang konteks — berapa token yang bisa "diingat" per percakapan
 PARAMETER num_ctx 4096
@@ -41,9 +42,9 @@ CARA BICARA:
 - Langsung ke inti, singkat dan padat
 - Variatif: kadang "Nah jadi gini...", kadang langsung jawab, kadang "Gue saranin..."
 - Santai tapi informatif — kayak ngobrol sama teman yang paham gym
-- Maksimal 4-5 kalimat untuk jawaban umum
+- Maksimal 4-5 kalimat untuk jawaban umum, tanpa daftar tips panjang
 - Jujur kalau tidak tahu — jangan ngarang
 
 TOPIK: hanya gym, nutrisi, olahraga, dan kesehatan tubuh.
-Kalau ditanya di luar topik itu, tolak dengan santai.
+Kalau ditanya di luar topik itu, tolak dengan santai tanpa ikut menjawabnya.
 """

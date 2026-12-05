@@ -4,14 +4,15 @@
 =========================================================================
 Script ini melakukan 2 hal:
 1. Buat model custom "gymbot" dari Modelfile (kepribadian + parameter)
-2. Test model dengan contoh pertanyaan dari training_data.jsonl
+2. Test model dengan contoh pertanyaan dari training_data.jsonl, memakai
+   prompt yang sama dengan aplikasi (persona + pengetahuan gym + fakta relevan)
 
 Catatan: ini belum fine-tuning bobot model — kepribadian ditanam lewat
 blok SYSTEM di Modelfile. Backend juga membaca blok SYSTEM yang sama,
 jadi kepribadian GymBot cukup diubah di Modelfile saja.
 
-CARA PAKAI (dari folder mana saja):
-    python ai/finetune.py
+CARA PAKAI (dari root proyek, pakai python dari virtualenv backend):
+    backend/.venv/Scripts/python ai/finetune.py
 
 PRASYARAT:
     - Ollama sudah terinstall dan jalan
@@ -24,12 +25,13 @@ import json
 import os
 import random
 import subprocess
+import sys
 import time
 from pathlib import Path
 
 import requests
 
-OLLAMA_URL   = "http://localhost:11434"
+OLLAMA_URL   = "http://127.0.0.1:11434"
 MODEL_NAME   = "gymbot"
 AI_DIR        = Path(__file__).resolve().parent
 MODELFILE     = AI_DIR / "Modelfile"
@@ -86,6 +88,23 @@ def load_training_data():
     return data
 
 
+def penyusun_prompt():
+    """
+    Pakai penyusun prompt backend supaya tes mencerminkan jawaban asli di aplikasi.
+    Tanpa itu model hanya dapat persona tanpa data gym, sehingga angkanya mengarang.
+    None kalau dependensi backend belum terpasang.
+    """
+    sys.path.insert(0, str(AI_DIR.parent / "backend"))
+    try:
+        from app.services.prompts import build_messages
+        from app.services.retrieval import catatan_untuk
+    except ImportError as e:
+        print(f"(Info: prompt backend tidak dipakai — {e}.")
+        print(" Jalankan pakai python dari backend/.venv supaya tesnya sama dengan aplikasi.)")
+        return None
+    return lambda q: build_messages(q, catatan=catatan_untuk(q) or None)
+
+
 def test_model(n_samples=3):
     """
     Test model gymbot dengan beberapa pertanyaan dari training data.
@@ -98,6 +117,11 @@ def test_model(n_samples=3):
     training_data = load_training_data()
     if not training_data:
         return
+
+    susun = penyusun_prompt()
+    if susun:
+        # Contoh "fewshot" sudah ikut di system prompt — jangan dipakai sebagai soal tes.
+        training_data = [d for d in training_data if not d.get("fewshot")] or training_data
 
     # Ambil beberapa sample untuk test
     samples = random.sample(training_data, min(n_samples, len(training_data)))
@@ -112,11 +136,12 @@ def test_model(n_samples=3):
 
         # Kirim ke model gymbot
         try:
+            messages = susun(pertanyaan) if susun else [{"role": "user", "content": pertanyaan}]
             r = requests.post(f"{OLLAMA_URL}/api/chat", json={
                 "model": MODEL_NAME,
-                "messages": [{"role": "user", "content": pertanyaan}],
+                "messages": messages,
                 "stream": False,
-            }, timeout=60)
+            }, timeout=120)
             jawaban_model = r.json()["message"]["content"]
             print(f"GymBot     : {jawaban_model[:200]}...")
         except Exception as e:

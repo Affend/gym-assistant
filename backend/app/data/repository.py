@@ -39,10 +39,10 @@ def load_from_database(engine: Engine) -> GymData:
 
             exercises: dict[str, list[dict]] = {}
             for r in conn.execute(text(
-                "SELECT kategori, nama, jml_set, rep FROM exercises ORDER BY id"
+                "SELECT kategori, nama, jml_set, rep, teknik FROM exercises ORDER BY id"
             )):
                 exercises.setdefault(r.kategori, []).append(
-                    {"nama": r.nama, "set": r.jml_set, "rep": r.rep}
+                    {"nama": r.nama, "set": r.jml_set, "rep": r.rep, "teknik": r.teknik}
                 )
 
             programs = {

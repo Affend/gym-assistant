@@ -1,13 +1,13 @@
 # Gym Assistant
 
-Aplikasi gym berbasis AI (GymBot, llama3.2 lewat Ollama) dengan sistem leveling.
+Aplikasi gym dengan **AI Buddy** (qwen2.5:7b lewat Ollama) dan sistem leveling.
 Semua AI jalan lokal di laptop lewat Ollama — tidak ada biaya API.
 
 ## Struktur
 
 ```
 ai/                  Model AI
-  Modelfile            kepribadian GymBot (blok SYSTEM) + parameter — satu-satunya sumber persona
+  Modelfile            kepribadian Buddy (blok SYSTEM) + parameter — satu-satunya sumber persona
   finetune.py          buat model "gymbot" di Ollama + tes dengan training_data.jsonl
   training_data.jsonl  contoh percakapan; baris "fewshot": true ikut dikirim sebagai contoh gaya jawaban
 backend/             FastAPI
@@ -15,7 +15,7 @@ backend/             FastAPI
   app/config.py        baca backend/.env
   app/db.py            koneksi Postgres/Supabase
   app/models/          tabel database (SQLAlchemy)
-  app/routers/         endpoint: auth, me (profil & status), chat (GymBot), quests, workouts, exercises
+  app/routers/         endpoint: auth, me (profil & status), chat (AI Buddy), quests, workouts, exercises
   app/schemas/         format request/response API
   app/security.py      hash password (argon2) + token login (JWT)
   app/data/            data gym: dibaca dari database, cadangan offline di seed_data.py
@@ -29,7 +29,8 @@ frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/app/             halaman: login, register, awakening (onboarding)
   src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, jadwal
   src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank, notifikasi XP)
-  src/lib/             klien API, hook data (TanStack Query), tipe data
+  src/components/buddy/ AI Buddy: tombol & jendela chat, saran per halaman, avatar
+  src/lib/             klien API, hook data (TanStack Query), tipe data, stream chat (chat.ts)
   src/proxy.ts         arahkan ke /login kalau belum login
 ```
 
@@ -70,17 +71,19 @@ Setelah ini **database adalah sumber data utama** — tambah/ubah makanan, latih
 ### 4. Siapkan AI (butuh [Ollama](https://ollama.com))
 Dari root proyek:
 ```powershell
-ollama pull llama3.2
+ollama pull qwen2.5:7b
 ollama pull qwen3-embedding:0.6b
 backend\.venv\Scripts\python ai\finetune.py
 ```
-- `llama3.2` (2 GB) — model dasar GymBot. `finetune.py` membuat model `gymbot` dari `ai/Modelfile`
-  lalu mengetes beberapa pertanyaan memakai prompt yang sama dengan aplikasi.
+- `qwen2.5:7b` (4,7 GB) — model dasar AI Buddy, butuh GPU dengan VRAM ±6–8 GB supaya cepat.
+  `finetune.py` membuat model `gymbot` dari `ai/Modelfile` lalu mengetes beberapa pertanyaan
+  memakai prompt yang sama dengan aplikasi. Laptop tanpa GPU sebesar itu: pakai `llama3.2` (2 GB,
+  jawabannya kurang akurat) — ganti baris `FROM` di `ai/Modelfile` lalu jalankan `finetune.py` lagi.
 - `qwen3-embedding:0.6b` (639 MB) — untuk mencari fakta yang nyambung dengan pertanyaan walau
-  kata-katanya beda ("turunin berat badan" → program cutting). Tanpa model ini GymBot tetap jalan,
+  kata-katanya beda ("turunin berat badan" → program cutting). Tanpa model ini Buddy tetap jalan,
   hanya pencariannya pakai kata kunci.
 
-Ubah kepribadian GymBot cukup di blok `SYSTEM` pada `ai/Modelfile`, lalu jalankan `finetune.py` lagi.
+Ubah kepribadian Buddy cukup di blok `SYSTEM` pada `ai/Modelfile`, lalu jalankan `finetune.py` lagi.
 
 ### 5. Install frontend (butuh [Node.js](https://nodejs.org) 20+)
 Dari folder `frontend`:
@@ -104,6 +107,11 @@ Lalu di terminal kedua, dari folder `frontend`:
 ```powershell
 npm run dev
 ```
+
+> Port 8000/3000 dipakai program lain (`WinError 10013`, atau proyek lain yang terbuka)? Jalankan backend
+> dengan `uvicorn app.main:app --reload --port 8001`, isi `frontend/.env.local` dengan
+> `BACKEND_URL=http://127.0.0.1:8001`, lalu frontend dengan `npm run dev -- -p 3001` dan buka http://localhost:3001.
+
 Buka http://localhost:3000 → **Daftar** → kalibrasi awal (**Awakening**): data tubuh, pilih program,
 lihat target kalori/protein, lalu tes push-up maksimal & plank (ada stopwatch; boleh dilewati) →
 Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
@@ -113,6 +121,11 @@ Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
 
 Setiap XP yang didapat muncul sebagai notifikasi; naik level/rank tampil layar penuh.
+
+**AI Buddy** ada di setiap halaman (tombol bulat di kanan bawah): chat streaming dengan Buddy,
+saran pertanyaan sesuai halaman yang dibuka, riwayat obrolan, dan tombol "Tanya Buddy" di beberapa
+tempat (mis. cara melakukan gerakan yang sedang dipilih di menu Latihan). Buddy tahu profil, level,
+jadwal hari ini, dan halaman yang sedang kamu buka. Butuh Ollama menyala.
 
 Buka http://localhost:8000/docs. Field `sumber_data` di `GET /` menunjukkan data dibaca dari `database` atau `seed`.
 
@@ -127,12 +140,14 @@ Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
 6. `GET /exercises` — daftar gerakan beserta `id`-nya
 7. `POST /workouts` — mulai sesi latihan → `POST /workouts/{id}/sets` tiap set → `POST /workouts/{id}/selesai`
 8. `GET /quests` — Quest Board (daily, penalti, Ujian Rank); `GET /me/xp` — riwayat XP
-9. `POST /chat/stream` — ngobrol dengan GymBot (lihat di bawah)
+9. `POST /chat/stream` — ngobrol dengan AI Buddy (lihat di bawah)
 10. `GET /chat/conversations` — daftar percakapan; `GET`/`DELETE /chat/conversations/{id}` — isi / hapus
 
-### Chat GymBot
-`POST /chat/stream` dengan body `{"pesan": "...", "conversation_id": null}` (isi `conversation_id`
-untuk melanjutkan percakapan). Jawaban dikirim bertahap sebagai Server-Sent Events:
+### Chat AI Buddy
+`POST /chat/stream` dengan body `{"pesan": "...", "conversation_id": null, "halaman": "latihan"}`
+(isi `conversation_id` untuk melanjutkan percakapan; `halaman` opsional: `status`, `quest`, `latihan`,
+`jadwal`, atau `awakening` — supaya jawaban nyambung dengan halaman yang dibuka; dari halaman `jadwal`
+Buddy juga diberi jadwal seminggu). Jawaban dikirim bertahap sebagai Server-Sent Events:
 
 ```
 event: meta   data: {"conversation_id": "..."}
@@ -145,6 +160,10 @@ Sebelum menjawab, backend menyusun system prompt berisi: persona dari Modelfile,
 pengetahuan gym, profil user (level, program, target kalori/protein, jadwal & quest hari ini,
 latihan 7 hari terakhir), fakta yang paling nyambung dengan pertanyaan, dan contoh gaya jawaban.
 Riwayat 10 pesan terakhir ikut dikirim (`CHAT_HISTORY_LIMIT`).
+
+Pertanyaan soal form gerakan ("gimana form bench press?", "cara push-up yang bener") dijawab dari
+kolom `exercises.teknik`: posisi, gerakan, napas, dan kesalahan umum tiap gerakan. Teks ini bisa diedit
+di Table Editor Supabase; `init_db` hanya mengisi baris yang masih kosong, jadi editanmu tidak ditimpa.
 
 ### Daily Quest
 AI memilih 2–4 gerakan dari split latihan hari ini dalam format JSON yang dikunci schema. Backend
@@ -216,5 +235,5 @@ tanpa itu tabel bisa dibaca siapa saja lewat Supabase Data API. Tes `test_semua_
 - [x] Fase 3 — Leveling engine (catat latihan, progres quest, XP, level, rank, streak)
 - [x] Fase 4 — Frontend dasar (tema "Sistem", login/register, onboarding Awakening, dashboard sementara)
 - [x] Fase 5 — Status Window lengkap, Quest Board, Workout Logger, jadwal
-- [ ] Fase 6 — Chat UI, nutrisi, grafik progres
+- [ ] Fase 6 — Chat UI ✓ (AI Buddy di setiap halaman), nutrisi, grafik progres
 - [ ] Fase 7 — Polish & deploy

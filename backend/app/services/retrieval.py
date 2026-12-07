@@ -24,7 +24,7 @@ import requests
 
 from app.config import get_settings
 from app.data import GymData, get_data
-from app.services.gym import cari_faq, cari_makanan_relevan, cari_program
+from app.services.gym import cari_faq, cari_gerakan, cari_makanan_relevan, cari_program
 
 log = logging.getLogger(__name__)
 
@@ -36,6 +36,7 @@ MIN_SCORE = 0.50
 # whey protein, skor ±0.55 untuk hampir semua pertanyaan) ikut masuk dan mengganggu model kecil.
 MARGIN = 0.08
 RETRY_DETIK = 300
+MAKS_TEKNIK = 2  # maksimal potongan "teknik gerakan" per pertanyaan
 
 # Format instruksi query yang dianjurkan untuk model Qwen3-Embedding.
 QUERY_TEMPLATE = "Instruct: Diberi pertanyaan seputar gym dan nutrisi, temukan fakta yang menjawabnya\nQuery: {q}"
@@ -75,6 +76,10 @@ def format_latihan(kategori: str, daftar: list[dict]) -> str:
     return f"Latihan {kategori}: {isi}"
 
 
+def format_teknik(e: dict) -> str:
+    return f"Teknik {e['nama']} yang benar: {e['teknik']}"
+
+
 def build_chunks(data: GymData) -> list[Chunk]:
     chunks = []
     for nama, d in data.foods.items():
@@ -87,6 +92,11 @@ def build_chunks(data: GymData) -> list[Chunk]:
     for kategori, daftar in data.exercises.items():
         fakta = format_latihan(kategori, daftar)
         chunks.append(Chunk(f"latihan:{kategori}", fakta, f"Gerakan latihan otot {kategori}. {fakta}"))
+        for e in daftar:
+            if e.get("teknik"):
+                # Teks embed sengaja tanpa kalimat templat ("Cara melakukan ... yang benar"): templat yang
+                # sama di 28 gerakan membuat semuanya mirip dengan pertanyaan "cara ..." apa pun.
+                chunks.append(Chunk(f"teknik:{e['nama']}", format_teknik(e), f"{e['nama']}: {e['teknik']}"))
     for i, f in enumerate(data.faq):
         chunks.append(Chunk(f"faq:{i}", f["jawaban"], f"{', '.join(f['tags'])}. {f['jawaban']}"))
     return chunks
@@ -188,6 +198,10 @@ def reset_index() -> None:
 def _cari_kata_kunci(query: str) -> list[Chunk]:
     data = get_data()
     hasil = []
+    # Nama gerakan disebut langsung (mis. tombol "Tanya Buddy cara Bench Press") → teknik paling dulu.
+    for _, e in cari_gerakan(query):
+        if e.get("teknik"):
+            hasil.append(Chunk(f"teknik:{e['nama']}", format_teknik(e), ""))
     for nama in cari_program(query)[:1]:
         hasil.append(Chunk(f"program:{nama}", format_program(nama, data.programs[nama]), ""))
     for nama, d in cari_makanan_relevan(query, top_n=3):
@@ -205,12 +219,25 @@ def cari_fakta(query: str) -> list[Chunk]:
     if index is not None:
         try:
             qv = embed([QUERY_TEMPLATE.format(q=query)])[0]
-            hasil += [c for _, c in index.search(qv)]
+            # Teknik dari pencarian makna: cukup 1 teratas, dan tidak perlu kalau nama gerakan sudah
+            # disebut langsung. Dua teknik yang mirip (Deadlift + Barbell Row) membuat model mencampurnya.
+            teknik_ada = any(c.kunci.startswith("teknik:") for c in hasil)
+            for _, c in index.search(qv):
+                if c.kunci.startswith("teknik:"):
+                    if teknik_ada:
+                        continue
+                    teknik_ada = True
+                hasil.append(c)
         except (requests.RequestException, KeyError, ValueError, IndexError) as e:
             log.warning("Gagal embed pertanyaan (%s) — pakai kata kunci saja.", e)
     unik: dict[str, Chunk] = {}
     for c in hasil:
         unik.setdefault(c.kunci, c)
+    # Teks teknik panjang (±700 karakter): tanpa batas, 4 teknik + riwayat chat bisa melewati
+    # num_ctx 4096 dan Ollama membuang awal prompt (persona). Yang paling relevan sudah di depan.
+    teknik = [k for k in unik if k.startswith("teknik:")][MAKS_TEKNIK:]
+    for k in teknik:
+        del unik[k]
     return list(unik.values())[: TOP_K + 2]
 
 

@@ -81,7 +81,7 @@
   --chart-3: oklch(0.8 0.15 160);
   --chart-4: oklch(0.83 0.15 85);
   --chart-5: oklch(0.68 0.2 22);
-  --radius: 0.5rem;
+  --radius: 0.7rem;
   --sidebar: oklch(0.15 0.03 266);
   --sidebar-foreground: oklch(0.93 0.015 250);
   --sidebar-primary: oklch(0.82 0.14 212);
@@ -177,5 +177,172 @@
   }
   .neon-gradient {
     background: linear-gradient(90deg, var(--neon), var(--violet));
+  }
+  .text-gradient {
+    background: linear-gradient(100deg, var(--neon) 10%, var(--violet) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Kartu yang bisa diklik: naik sedikit + garis neon saat disorot. */
+  .kartu-aksi {
+    position: relative;
+    border-radius: calc(var(--radius) * 1.6);
+    border: 1px solid var(--border);
+    background:
+      linear-gradient(160deg, oklch(0.82 0.14 212 / 7%), transparent 55%),
+      oklch(0.17 0.035 266 / 85%);
+    transition:
+      transform 0.2s ease,
+      border-color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+  .kartu-aksi:hover {
+    transform: translateY(-2px);
+    border-color: oklch(0.82 0.14 212 / 45%);
+    box-shadow: 0 12px 32px -14px oklch(0.82 0.14 212 / 45%);
+  }
+
+  /* --- AI Buddy ---------------------------------------------------------------------- */
+  .buddy-jendela {
+    background:
+      radial-gradient(120% 60% at 100% 0%, oklch(0.66 0.22 295 / 14%), transparent 60%),
+      radial-gradient(90% 50% at 0% 100%, oklch(0.82 0.14 212 / 10%), transparent 60%),
+      oklch(0.15 0.035 266 / 97%);
+    backdrop-filter: blur(16px);
+  }
+  @media (min-width: 640px) {
+    .buddy-jendela {
+      border: 1px solid oklch(0.82 0.14 212 / 30%);
+      box-shadow:
+        0 24px 64px -16px oklch(0 0 0 / 70%),
+        0 0 40px -12px oklch(0.82 0.14 212 / 35%);
+    }
+  }
+  .buddy-tombol {
+    background: linear-gradient(135deg, oklch(0.82 0.14 212 / 25%), oklch(0.66 0.22 295 / 30%));
+    border: 1px solid oklch(0.82 0.14 212 / 45%);
+    box-shadow:
+      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
+      0 0 0 0 oklch(0.82 0.14 212 / 45%);
+    backdrop-filter: blur(10px);
+    animation: buddy-denyut 3.2s ease-out infinite;
+  }
+  .buddy-mengambang {
+    animation: buddy-ambang 2.4s ease-in-out infinite;
+  }
+  .buddy-mata {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: buddy-kedip 4.5s infinite;
+  }
+  .buddy-antena {
+    animation: buddy-antena 2s ease-in-out infinite;
+  }
+  .buddy-titik {
+    animation: buddy-titik 1s ease-in-out infinite;
+  }
+  .buddy-kursor {
+    display: inline-block;
+    width: 0.45rem;
+    height: 1rem;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    border-radius: 2px;
+    background: var(--neon);
+    animation: buddy-kursor 0.9s steps(2) infinite;
+  }
+}
+
+@keyframes buddy-denyut {
+  0% {
+    box-shadow:
+      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
+      0 0 0 0 oklch(0.82 0.14 212 / 45%);
+  }
+  70%,
+  100% {
+    box-shadow:
+      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
+      0 0 0 14px oklch(0.82 0.14 212 / 0%);
+  }
+}
+@keyframes buddy-ambang {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes buddy-kedip {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes buddy-antena {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes buddy-titik {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+@keyframes buddy-kursor {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes aurora {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+}
+
+/* Cahaya aurora pelan di belakang semua halaman. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(35% 30% at 20% 25%, oklch(0.66 0.22 295 / 13%), transparent 70%),
+    radial-gradient(30% 28% at 80% 70%, oklch(0.82 0.14 212 / 10%), transparent 70%);
+  animation: aurora 22s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .buddy-tombol,
+  .buddy-mengambang,
+  .buddy-mata,
+  .buddy-antena,
+  .buddy-titik,
+  .buddy-kursor {
+    animation: none;
   }
 }

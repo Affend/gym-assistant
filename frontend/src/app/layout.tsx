@@ -15,8 +15,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "GymBot", template: "%s · GymBot" },
-  description: "Asisten gym dengan sistem leveling: latihan, quest harian, dan rank.",
+  title: { default: "Gym Assistant", template: "%s · Gym Assistant" },
+  description: "Asisten gym dengan AI Buddy dan sistem leveling: latihan, quest harian, dan rank.",
+  applicationName: "Gym Assistant",
 };
 
 export const viewport: Viewport = {

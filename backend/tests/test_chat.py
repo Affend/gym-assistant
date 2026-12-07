@@ -1,4 +1,4 @@
-"""Chat GymBot streaming (SSE) — model diganti versi palsu."""
+"""Chat Buddy streaming (SSE) — model diganti versi palsu."""
 
 import json
 import uuid
@@ -13,6 +13,7 @@ from tests.conftest import AKUN
 def events(r) -> list[tuple[str, dict]]:
     assert r.status_code == 200, r.text
     assert r.headers["content-type"].startswith("text/event-stream")
+    assert "no-transform" in r.headers["cache-control"]  # jangan di-gzip proxy: token harus mengalir
     hasil = []
     for blok in r.text.strip().split("\n\n"):
         baris = dict(line.split(": ", 1) for line in blok.splitlines())
@@ -86,28 +87,53 @@ def test_riwayat_dibatasi(logged_in, model, monkeypatch):
     assert [m["content"] for m in model[2][1:]] == ["dua", "Halo bro!", "tiga"]
 
 
-def test_gymbot_tahu_profil_user(jam, onboarded, model):
+def test_buddy_tahu_profil_user(jam, onboarded, model):
     kirim(onboarded, "hari ini latihan apa?")
     sistem = model[0][0]["content"]
     assert "Program: bulking" in sistem
     assert "protein 140 g" in sistem
     assert "Jadwal latihannya hari ini (Senin): dada — Bench Press 4x8-10" in sistem
-    assert "Daily quest" not in sistem
+    assert "Daily quest-nya" not in sistem
     assert "Belum ada latihan yang tercatat" in sistem
 
-    # Setelah quest dibuat, GymBot tahu isi quest-nya (di tes: dari template, Ollama mati).
+    # Setelah quest dibuat, Buddy tahu isi quest-nya (di tes: dari template, Ollama mati).
     onboarded.get("/quests/today")
     kirim(onboarded, "quest gue apa?")
     assert "Daily quest-nya hari ini (aktif): Bench Press 3x8-10" in model[1][0]["content"]
 
 
-def test_gymbot_tahu_rest_day(jam, onboarded, model):
+def test_buddy_tahu_rest_day(jam, onboarded, model):
     jam.maju(days=-1)   # Minggu
     onboarded.get("/quests/today")
     kirim(onboarded, "hari ini ngapain?")
     sistem = model[0][0]["content"]
     assert "Hari ini (Minggu) jadwalnya rest day." in sistem
     assert "Stretching / mobility 10 menit" in sistem
+
+
+def test_buddy_tahu_halaman_yang_dibuka(logged_in, model):
+    events(logged_in.post("/chat/stream", json={"pesan": "istirahat antar set berapa lama?", "halaman": "latihan"}))
+    sistem = model[0][0]["content"]
+    assert "### YANG SEDANG DIA BUKA DI APLIKASI" in sistem
+    assert "halaman Latihan" in sistem
+
+    kirim(logged_in, "halo")  # tanpa halaman → bagian konteks halaman tidak ada
+    assert "YANG SEDANG DIA BUKA" not in model[1][0]["content"]
+
+    r = logged_in.post("/chat/stream", json={"pesan": "halo", "halaman": "admin"})
+    assert r.status_code == 422
+
+
+def test_halaman_jadwal_menyertakan_jadwal_seminggu(jam, onboarded, model):
+    events(onboarded.post("/chat/stream", json={"pesan": "jelasin jadwalku", "halaman": "jadwal"}))
+    sistem = model[0][0]["content"]
+    assert "### JADWAL LATIHAN MILIKNYA (SENIN SAMPAI MINGGU)" in sistem
+    assert "Program bulking, Rank E (maksimal 3 set per gerakan)." in sistem
+    assert "- Senin: latihan dada — Bench Press 3x8-10" in sistem and "← hari ini" in sistem
+    assert "- Minggu: rest day (pemulihan)" in sistem
+
+    kirim(onboarded, "jelasin jadwalku")  # halaman lain → hanya rencana hari ini
+    assert "JADWAL LATIHAN MILIKNYA" not in model[1][0]["content"]
 
 
 def test_error_ollama_dikirim_sebagai_event(logged_in, monkeypatch, database):

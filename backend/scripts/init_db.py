@@ -50,6 +50,21 @@ def seed(conn) -> dict[str, int]:
         ],
     )
 
+    # Teknik hanya diisi kalau masih kosong — teks yang sudah diedit di database tidak ditimpa.
+    kosong = {(r.kategori, r.nama) for r in conn.execute(text("SELECT kategori, nama FROM exercises WHERE teknik IS NULL"))}
+    isi = [
+        {"kategori": kat, "nama": e["nama"], "teknik": seed_data.TEKNIK[e["nama"]]}
+        for kat, daftar in seed_data.EXERCISES.items()
+        for e in daftar
+        if (kat, e["nama"]) in kosong and e["nama"] in seed_data.TEKNIK
+    ]
+    if isi:
+        conn.execute(
+            text("UPDATE exercises SET teknik = :teknik WHERE kategori = :kategori AND nama = :nama AND teknik IS NULL"),
+            isi,
+        )
+    hasil["teknik gerakan"] = len(isi)
+
     ada = set(conn.execute(text("SELECT key_name FROM programs")).scalars())
     hasil["programs"] = _insert_missing(
         conn,
@@ -115,7 +130,7 @@ def main() -> int:
     with engine.begin() as conn:  # satu transaksi: gagal di tengah = tidak ada yang tersimpan
         hasil = seed(conn)
 
-    print("Seed selesai (baris baru yang ditambahkan):")
+    print("Seed selesai (data yang ditambahkan):")
     for tabel, n in hasil.items():
         print(f"  {tabel:<16} +{n}")
     if not any(hasil.values()):

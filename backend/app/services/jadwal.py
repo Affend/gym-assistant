@@ -74,3 +74,17 @@ def jadwal_minggu(db: Session, user: User) -> dict:
         "minggu_mulai": senin,
         "hari": hari,
     }
+
+
+def ringkas_jadwal(db: Session, user: User) -> str:
+    """Jadwal seminggu sebagai daftar per hari untuk Buddy (dipakai saat user bertanya dari halaman Jadwal)."""
+    j = jadwal_minggu(db, user)
+    baris = [f"Program {j['program']}, Rank {j['rank']} (maksimal {j['maks_set']} set per gerakan)."]
+    for h in j["hari"]:
+        tanda = " ← hari ini" if h["hari_ini"] else ""
+        if not h["split"]:
+            baris.append(f"- {h['hari']}: rest day (pemulihan){tanda}")
+            continue
+        gerakan = ", ".join(f"{g['nama']} {g['set']}x{g['rep']}" for g in h["gerakan"])
+        baris.append(f"- {h['hari']}: latihan {h['split']} — {gerakan}{tanda}")
+    return "\n".join(baris)

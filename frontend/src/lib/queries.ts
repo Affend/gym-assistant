@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, ApiError } from "@/lib/api";
+import type { DetailPercakapan, Percakapan } from "@/lib/chat";
 import type {
   AwakeningIn,
   AwakeningOut,
@@ -35,6 +36,7 @@ export const kunci = {
   riwayat: ["workouts", "riwayat"] as const,
   program: ["program"] as const,
   gerakan: ["exercises"] as const,
+  percakapan: ["chat", "percakapan"] as const,
 };
 
 /** User yang login, atau `null` kalau belum login / sesi kedaluwarsa. */
@@ -221,5 +223,29 @@ export function useBatalkanSesi(sesiId: number) {
       void qc.invalidateQueries({ queryKey: ["workouts"] });
       terima(hadiah, "Sesi dibatalkan");
     },
+  });
+}
+
+// --- Chat AI Buddy -----------------------------------------------------------------------
+
+export function useDaftarPercakapan(enabled: boolean) {
+  return useQuery({
+    queryKey: kunci.percakapan,
+    queryFn: ({ signal }) => api<Percakapan[]>("/chat/conversations", { signal }),
+    enabled,
+  });
+}
+
+export function useBukaPercakapan() {
+  return useMutation({
+    mutationFn: (id: string) => api<DetailPercakapan>(`/chat/conversations/${id}`),
+  });
+}
+
+export function useHapusPercakapan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api(`/chat/conversations/${id}`, { method: "DELETE" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: kunci.percakapan }),
   });
 }

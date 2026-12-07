@@ -1,10 +1,11 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { Dumbbell, Play } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { GerbangApp } from "@/components/gerbang-app";
+import { JudulHalaman } from "@/components/system/judul";
 import { MemuatSistem, PesanGalat, SystemPanel, TeksSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import {
@@ -122,10 +123,12 @@ function IsiLatihan() {
 
   return (
     <>
-      <div>
-        <p className="sys-label">Workout Logger</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Catat latihan</h1>
-      </div>
+      <JudulHalaman
+        ikon={Dumbbell}
+        label="Workout Logger"
+        judul="Catat latihan"
+        sub="Setiap set yang tercatat berubah jadi XP."
+      />
       {aktif.isPending && <MemuatSistem pesan="Memeriksa sesi latihan..." />}
       <PesanGalat>{aktif.error?.message}</PesanGalat>
       {aktif.data && <SesiBerjalan key={aktif.data.id} sesi={aktif.data} />}

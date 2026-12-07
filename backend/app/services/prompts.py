@@ -1,5 +1,5 @@
 """
-Prompt GymBot.
+Prompt Buddy.
 
 Kepribadian (cara bicara + batas topik) hanya ditulis di blok SYSTEM pada
 ai/Modelfile. Backend membaca blok itu lalu menambahkan pengetahuan gym,
@@ -28,6 +28,7 @@ from functools import lru_cache
 
 from app.config import get_settings
 from app.data import GymData, get_data
+from app.services import leveling as lv
 
 _SYSTEM_BLOCK = re.compile(r'^SYSTEM\s+"""(.*?)"""', re.DOTALL | re.MULTILINE)
 
@@ -93,23 +94,60 @@ def build_knowledge_summary(data: GymData) -> str:
     ])
 
 
+def build_aturan_aplikasi() -> str:
+    """Cara kerja leveling di aplikasi, supaya Buddy tidak mengarang aturan. Angka dari leveling.py."""
+    # Model kecil mudah salah fokus: sumber XP ditaruh paling atas, urut dari yang terbesar.
+    return "\n".join([
+        "Cara naik level = kumpulkan XP:",
+        f"- Daily quest selesai: +{lv.XP_DAILY} XP, plus bonus streak +{lv.XP_STREAK_PER_HARI} per hari "
+        f"(maks +{lv.MAKS_BONUS_STREAK}). Ini sumber XP terbesar, jadi selesaikan tiap hari.",
+        f"- Catat set latihan: +{lv.XP_PER_SET} XP per set (maks {lv.MAKS_SET_BER_XP_PER_HARI} set per hari).",
+        f"- Selesaikan sesi latihan (minimal {lv.MIN_SET_SESI} set): +{lv.XP_SESI} XP.",
+        f"- Rekor pribadi baru di suatu gerakan: +{lv.XP_PR} XP.",
+        f"- Quest penalti (muncul kalau kemarin bolong): +{lv.XP_PENALTI} XP dan streak pulih.",
+        f"- Lulus Ujian Rank: +{lv.XP_UJIAN_RANK} XP.",
+        "Rank (E, D, C, B, A, S) membatasi level: Rank E paling tinggi Level 10, Rank D Level 20. "
+        "Begitu mentok di batas itu, ikut Ujian Rank untuk naik rank. Rank lebih tinggi = set per gerakan lebih banyak.",
+    ])
+
+
 def _format_contoh(fewshot: tuple[dict, ...]) -> str:
     baris = []
     for m in fewshot:
-        label = "Teman" if m["role"] == "user" else "GymBot"
+        label = "Teman" if m["role"] == "user" else "Buddy"
         baris.append(f"{label}: {m['content']}")
     return "\n".join(baris)
 
 
-def build_system_prompt(user_context: str | None = None, catatan: str | None = None) -> str:
+# Halaman aplikasi yang sedang dibuka user → kalimat konteks untuk Buddy.
+HALAMAN = {
+    "status": "Status Window-nya: level, XP, rank, atribut (STR/END/VIT/DISC), dan streak.",
+    "quest": "Quest Board: daily quest, quest penalti, dan Ujian Rank.",
+    "latihan": "halaman Latihan, tempat dia mencatat set latihannya (rep, beban, atau durasi).",
+    "jadwal": "jadwal latihan mingguannya (Senin–Minggu) sesuai program.",
+    "awakening": "kalibrasi awal (Awakening): isi data tubuh, pilih program, lalu tes push-up dan plank.",
+}
+
+
+def build_system_prompt(
+    user_context: str | None = None,
+    catatan: str | None = None,
+    halaman: str | None = None,
+    jadwal: str | None = None,
+) -> str:
     bagian = [
         load_persona(),
         "Semua informasi di bawah ini adalah pengetahuanmu sendiri. Pakai angkanya persis, "
         "seperti teman yang sudah hafal. Kalau angkanya tidak ada di sini, bilang kamu kurang yakin.",
         "### PENGETAHUAN GYM\n" + build_knowledge_summary(get_data()),
+        "### CARA KERJA APLIKASI GYM ASSISTANT\n" + build_aturan_aplikasi(),
     ]
     if user_context:
         bagian.append("### TENTANG TEMAN NGOBROLMU\n" + user_context)
+    if halaman in HALAMAN:
+        bagian.append(f"### YANG SEDANG DIA BUKA DI APLIKASI\nDia sedang membuka {HALAMAN[halaman]}")
+    if jadwal:
+        bagian.append("### JADWAL LATIHAN MILIKNYA (SENIN SAMPAI MINGGU)\n" + jadwal)
     if catatan:
         bagian.append("### FAKTA YANG PALING NYAMBUNG DENGAN PERTANYAANNYA\n" + catatan)
     contoh = load_fewshot()
@@ -117,7 +155,17 @@ def build_system_prompt(user_context: str | None = None, catatan: str | None = N
         # Ditaruh di system (bukan sebagai riwayat chat) supaya model tidak mengira
         # contoh ini obrolan sebelumnya ("Sekali lagi...").
         bagian.append("### CONTOH GAYA JAWABANMU (bukan obrolan sebelumnya)\n" + _format_contoh(contoh))
+    # Diulang di paling akhir: model 7B "suka membantu" dan tetap memberi kode/fakta di luar topik
+    # kalau batas topik hanya disebut di awal prompt yang panjang.
+    bagian.append(PENGINGAT_TOPIK)
     return "\n\n".join(bagian)
+
+
+PENGINGAT_TOPIK = (
+    "### PENGINGAT\nKalau pertanyaannya di luar gym, nutrisi, olahraga, dan kesehatan tubuh "
+    "(mis. politik, tokoh, coding, resep biasa), tolak santai saja — jangan kasih jawabannya, "
+    "kodenya, resepnya, atau fakta apa pun soal itu."
+)
 
 
 def build_messages(
@@ -126,9 +174,11 @@ def build_messages(
     catatan: str | None = None,
     user_context: str | None = None,
     riwayat: list[dict] | None = None,
+    halaman: str | None = None,
+    jadwal: str | None = None,
 ) -> list[dict]:
     return [
-        {"role": "system", "content": build_system_prompt(user_context, catatan)},
+        {"role": "system", "content": build_system_prompt(user_context, catatan, halaman, jadwal)},
         *(riwayat or []),
         {"role": "user", "content": pertanyaan},
     ]

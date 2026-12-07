@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     # Jumlah pesan terakhir dalam satu percakapan yang ikut dikirim ke model.
     chat_history_limit: int = 10
 
-    # Modelfile adalah satu-satunya sumber kepribadian GymBot (blok SYSTEM).
+    # Modelfile adalah satu-satunya sumber kepribadian Buddy (blok SYSTEM).
     modelfile_path: Path = ROOT_DIR / "ai" / "Modelfile"
     # Contoh percakapan; baris dengan "fewshot": true ikut dikirim sebagai contoh gaya jawaban.
     training_data_path: Path = ROOT_DIR / "ai" / "training_data.jsonl"

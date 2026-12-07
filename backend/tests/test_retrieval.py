@@ -3,6 +3,7 @@
 import pytest
 import requests
 
+from app.data import seed_data
 from app.services import retrieval
 from app.services.retrieval import SemanticIndex, build_chunks, cari_fakta, catatan_untuk
 
@@ -12,6 +13,7 @@ MAKNA = [
     ("program cutting", "kegendutan"),
     ("dada ayam",),
     ("tempe", "protein nabati"),
+    ("barbel",),   # cocok dengan teknik Bench Press, Deadlift, Squat, Barbell Row, ...
 ]
 
 
@@ -41,10 +43,41 @@ def kunci(query):
 
 def test_chunk_mencakup_semua_data(data_seed):
     chunks = build_chunks(data_seed)
-    jumlah = len(data_seed.foods) + len(data_seed.programs) + len(data_seed.exercises) + len(data_seed.faq)
+    gerakan = sum(len(d) for d in data_seed.exercises.values())   # tiap gerakan punya chunk teknik
+    jumlah = len(data_seed.foods) + len(data_seed.programs) + len(data_seed.exercises) + gerakan + len(data_seed.faq)
     assert len(chunks) == jumlah
     assert len({c.kunci for c in chunks}) == jumlah
     assert all(c.fakta and c.teks_embed for c in chunks)
+
+
+def test_semua_gerakan_punya_teknik():
+    nama = {e["nama"] for daftar in seed_data.EXERCISES.values() for e in daftar}
+    assert set(seed_data.TEKNIK) == nama
+    assert all(len(t) > 150 and "Kesalahan umum" in t for t in seed_data.TEKNIK.values())
+
+
+def test_teknik_gerakan_dicari_dari_nama(data_seed):
+    # Pertanyaan dari tombol "Tanya Buddy cara ... yang benar" di halaman Latihan.
+    assert kunci("Gimana form Bench Press yang benar? Kasih poin pentingnya.")[0] == "teknik:Bench Press"
+    assert "Teknik Bench Press yang benar: Dorong barbel ke atas" in catatan_untuk("form bench press gimana?")
+    assert kunci("cara push-up yg bener")[0] == "teknik:Push Up"
+    assert kunci("pushup sama pull ups bedanya apa")[:2] == ["teknik:Push Up", "teknik:Pull Up"]
+    assert kunci("lunge itu ngapain")[0] == "teknik:Lunges"
+    assert kunci("bench press vs incline dumbbell press")[:2] == ["teknik:Incline Dumbbell Press", "teknik:Bench Press"]
+    assert not [k for k in kunci("bajunya dipakai buat lari") if k.startswith("teknik:")]   # "dipakai" ≠ dips
+
+
+def test_teknik_dibatasi_supaya_prompt_tidak_kepanjangan(monkeypatch, data_seed):
+    banyak = [retrieval.Chunk(f"teknik:{n}", n, "") for n in ("A", "B", "C", "D")]
+    monkeypatch.setattr(retrieval, "_cari_kata_kunci", lambda q: [*banyak, retrieval.Chunk("faq:1", "x", "")])
+    assert kunci("apa saja") == ["teknik:A", "teknik:B", "faq:1"]
+
+
+def test_teknik_dari_makna_cukup_satu(embedder):
+    teknik = [k for k in kunci("cara angkat barbel yang aman?") if k.startswith("teknik:")]
+    assert len(teknik) == 1
+    # Nama gerakan disebut langsung → teknik dari kata kunci saja, makna tidak menambah teknik lain.
+    assert [k for k in kunci("form deadlift pakai barbel") if k.startswith("teknik:")] == ["teknik:Deadlift"]
 
 
 def test_makna_menemukan_parafrase(embedder):

@@ -1,18 +1,20 @@
 "use client";
 
 import { cn } from "cn";
-import { ArrowRight, Flame, Lock, Swords } from "lucide-react";
+import { ArrowRight, Dumbbell, Flame, Lock, ScrollText, Sparkles, Swords } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { GerbangApp } from "@/components/gerbang-app";
 import { MemuatSistem, PesanGalat, SystemPanel } from "@/components/system/panel";
-import { BarXp, DaftarStat, LencanaRank } from "@/components/system/stats";
+import { AvatarBuddy } from "@/components/buddy/avatar-buddy";
+import { BarXp, CincinXp, DaftarStat, LencanaRank } from "@/components/system/stats";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { buddy } from "@/lib/buddy";
 import { fmtAngka, LABEL_SUMBER_XP, LABEL_TIPE_QUEST, namaSplit, tanggalKalender, waktuRelatif } from "@/lib/format";
 import { useKini } from "@/lib/kini";
-import { useMulaiUjianRank, useQuestBoard, useRiwayatXp, useStatus } from "@/lib/queries";
+import { useMulaiUjianRank, useQuestBoard, useRiwayatXp, useSesiAktif, useStatus } from "@/lib/queries";
 import type { Status } from "@/lib/types";
 
 function KartuUjianRank({ s }: { s: Status }) {
@@ -141,6 +143,113 @@ function RiwayatXp() {
   );
 }
 
+const SEMANGAT = [
+  "Satu set hari ini lebih baik dari nol set besok.",
+  "Konsisten mengalahkan sempurna. Datang, catat, ulangi.",
+  "Otot tumbuh saat istirahat — tapi dimulai saat latihan.",
+  "Level naik bukan karena hoki, tapi karena repetisi.",
+  "Hari berat bikin kamu kuat. Gas pelan-pelan.",
+  "Progres kecil tetap progres. Jangan putus streak-nya!",
+  "Rank berikutnya menunggu. Ayo cicil XP-nya.",
+];
+
+function sapaan(jam: number) {
+  if (jam < 4) return "Masih melek";
+  if (jam < 11) return "Selamat pagi";
+  if (jam < 15) return "Selamat siang";
+  if (jam < 19) return "Selamat sore";
+  return "Selamat malam";
+}
+
+function Sapaan({ nama }: { nama: string }) {
+  const kini = useKini(60_000);
+  const hariKe = Math.floor(kini / 86_400_000);
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p className="sys-label">Status</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+          {sapaan(new Date(kini).getHours())}, <span className="text-gradient">{nama.split(" ")[0]}</span> 👋
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">{SEMANGAT[hariKe % SEMANGAT.length]}</p>
+      </div>
+    </div>
+  );
+}
+
+function KartuAksi({
+  href,
+  onClick,
+  ikon,
+  judul,
+  sub,
+  aksen,
+}: {
+  href?: string;
+  onClick?: () => void;
+  ikon: React.ReactNode;
+  judul: string;
+  sub: string;
+  aksen: string;
+}) {
+  const isi = (
+    <>
+      <span
+        className="grid size-10 shrink-0 place-items-center rounded-xl"
+        style={{ background: `color-mix(in oklch, ${aksen} 16%, transparent)`, color: aksen }}
+      >
+        {ikon}
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-sm font-semibold">{judul}</span>
+        <span className="block truncate text-xs text-muted-foreground">{sub}</span>
+      </span>
+      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+    </>
+  );
+  const kelas = "kartu-aksi group flex items-center gap-3 p-3.5";
+  return href ? (
+    <Link href={href} className={kelas}>
+      {isi}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} className={kelas}>
+      {isi}
+    </button>
+  );
+}
+
+function AksiCepat() {
+  const sesi = useSesiAktif();
+  const board = useQuestBoard();
+  const aktif = board.data?.filter((q) => q.status === "aktif").length;
+  return (
+    <div className="grid gap-3 sm:grid-cols-3">
+      <KartuAksi
+        href="/latihan"
+        ikon={<Dumbbell className="size-5" />}
+        judul={sesi.data ? "Lanjutkan sesi" : "Catat latihan"}
+        sub={sesi.data ? "Sesi sedang berjalan" : "Catat set & raih XP"}
+        aksen="var(--neon)"
+      />
+      <KartuAksi
+        href="/quest"
+        ikon={<ScrollText className="size-5" />}
+        judul="Quest Board"
+        sub={aktif === undefined ? "Memuat quest..." : aktif ? `${aktif} quest aktif` : "Semua quest beres ✓"}
+        aksen="var(--gold)"
+      />
+      <KartuAksi
+        onClick={buddy.buka}
+        ikon={<AvatarBuddy className="size-7" />}
+        judul="Tanya Buddy"
+        sub="Teman AI-mu, kapan aja"
+        aksen="var(--violet)"
+      />
+    </div>
+  );
+}
+
 function IsiStatus() {
   const status = useStatus();
 
@@ -150,10 +259,13 @@ function IsiStatus() {
 
   return (
     <>
-      <SystemPanel judul="Status Window">
+      <Sapaan nama={s.nama} />
+      <SystemPanel judul="Status Window" kanan={<Sparkles className="size-4 text-violet" />}>
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
-            <LencanaRank rank={s.rank} />
+            <CincinXp persen={s.progres_level_persen}>
+              <LencanaRank rank={s.rank} />
+            </CincinXp>
             <div>
               <p className="text-xl font-semibold">{s.nama}</p>
               <p className="sys-text text-sm text-muted-foreground">
@@ -181,6 +293,8 @@ function IsiStatus() {
         </div>
         {s.siap_ujian_rank && <KartuUjianRank s={s} />}
       </SystemPanel>
+
+      <AksiCepat />
 
       <QuestHariIni />
 

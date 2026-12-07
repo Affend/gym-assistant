@@ -1,6 +1,7 @@
 """Panggilan ke Ollama: chat (streaming) dan output JSON terstruktur."""
 
 import json
+import re
 from collections.abc import Iterator
 
 import requests
@@ -12,6 +13,12 @@ from app.services.retrieval import catatan_untuk
 
 class OllamaError(RuntimeError):
     """Pesan error yang aman ditampilkan ke user."""
+
+
+# Huruf Tionghoa/Jepang/Korea + tanda baca lebar penuh ("，"). Model Qwen kadang tiba-tiba
+# pindah ke bahasa Mandarin di tengah jawaban berbahasa Indonesia; sisa jawaban setelah itu
+# selalu ngawur, jadi stream dihentikan di huruf pertama yang nyasar.
+_HURUF_NYASAR = re.compile(r"[⺀-鿿가-힯豈-﫿＀-￯]")
 
 
 def _post(payload: dict, *, stream: bool) -> requests.Response:
@@ -48,6 +55,10 @@ def stream_chat(messages: list[dict], options: dict | None = None) -> Iterator[s
                 if "error" in chunk:
                     raise OllamaError(f"Ollama error: {chunk['error']}")
                 potongan = chunk.get("message", {}).get("content", "")
+                if nyasar := _HURUF_NYASAR.search(potongan):
+                    if bersih := potongan[: nyasar.start()].rstrip():
+                        yield bersih
+                    return  # keluar dari `with` = koneksi ditutup, Ollama berhenti menulis
                 if potongan:
                     yield potongan
                 if chunk.get("done"):

@@ -32,6 +32,8 @@ class Exercise(Base):
     nama: Mapped[str] = mapped_column(String(100))
     jml_set: Mapped[int] = mapped_column(Integer)
     rep: Mapped[str] = mapped_column(String(30))
+    # Cara melakukan gerakan dengan benar — bahan jawaban Buddy soal form.
+    teknik: Mapped[str | None] = mapped_column(Text)
 
 
 class Program(Base):

@@ -2,6 +2,7 @@
 
 import { cn } from "cn";
 import { motion } from "motion/react";
+import { useId } from "react";
 
 import type { Stats } from "@/lib/types";
 
@@ -76,6 +77,49 @@ export function LencanaRank({
       aria-label={`Rank ${rank}`}
     >
       {rank}
+    </div>
+  );
+}
+
+/** Cincin progres XP melingkari isi (biasanya lencana rank). */
+export function CincinXp({
+  persen,
+  children,
+  className,
+}: {
+  persen: number;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  const keliling = 2 * Math.PI * 45;
+  const p = Math.max(0, Math.min(100, persen));
+  return (
+    <div className={cn("relative grid size-28 shrink-0 place-items-center", className)}>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--neon)" />
+            <stop offset="100%" stopColor="var(--violet)" />
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r="45" fill="none" stroke="var(--muted)" strokeWidth="5" />
+        <motion.circle
+          cx="50"
+          cy="50"
+          r="45"
+          fill="none"
+          stroke={`url(#${id})`}
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray={keliling}
+          initial={{ strokeDashoffset: keliling }}
+          animate={{ strokeDashoffset: keliling * (1 - p / 100) }}
+          transition={{ duration: 1, ease: "easeOut" }}
+          style={{ filter: "drop-shadow(0 0 6px var(--neon))" }}
+        />
+      </svg>
+      {children}
     </div>
   );
 }

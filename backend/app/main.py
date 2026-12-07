@@ -1,6 +1,6 @@
 """
 =========================================================================
- GYMBOT API SERVER — FastAPI
+ GYM ASSISTANT API SERVER — FastAPI
 =========================================================================
 CARA JALANKAN (dari folder backend):
     uvicorn app.main:app --reload --port 8000
@@ -9,7 +9,7 @@ CARA TEST browser:
     http://localhost:8000/docs
 
 POST /chat di sini rule-based (tanpa LLM, tanpa login) untuk demo cepat.
-Chat GymBot asli (Ollama, streaming, tahu profil user) ada di POST /chat/stream.
+Chat Buddy asli (Ollama, streaming, tahu profil user) ada di POST /chat/stream.
 =========================================================================
 """
 
@@ -43,7 +43,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="GymBot API",
+    title="Gym Assistant API",
     description="API chatbot gym & nutrisi",
     version="3.0.0",
     lifespan=lifespan,
@@ -183,7 +183,7 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
     # ------------------------------------------------------------------
     if any(k in q for k in ["halo", "hai", "hello", "hi", "selamat pagi", "selamat sore"]):
         return (
-            "Halo! Saya GymBot, asisten gym & nutrisi kamu.\n"
+            "Halo! Saya Buddy, AI Buddy di Gym Assistant.\n"
             "Tanya apa saja soal program, makanan, atau nutrisi.\n"
             "Contoh: 'apa itu diet body contest?', 'protein dada ayam berapa?'"
         ), []
@@ -208,7 +208,7 @@ def _jawab_dari_dataset(pertanyaan: str) -> tuple:
 @app.get("/")
 def root():
     return {
-        "status": "GymBot API aktif",
+        "status": "Gym Assistant API aktif",
         "versi": app.version,
         "sumber_data": get_data().source,
         "docs": "http://localhost:8000/docs",

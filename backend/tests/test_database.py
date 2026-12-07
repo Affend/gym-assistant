@@ -3,6 +3,8 @@ from alembic.config import Config
 from sqlalchemy import text
 
 from app.config import BACKEND_DIR
+from app.data import seed_data
+from app.data.repository import load_from_database
 from scripts import init_db
 
 
@@ -30,6 +32,25 @@ def test_seed_lengkap_dan_idempotent(database, capsys):
 
     assert init_db.main() == 0
     assert "tidak ada yang ditambahkan" in capsys.readouterr().out
+
+
+def test_teknik_gerakan_terisi_dan_editan_tidak_ditimpa(database):
+    with database.begin() as conn:
+        assert conn.execute(text("SELECT count(*) FROM exercises WHERE teknik IS NULL")).scalar_one() == 0
+        conn.execute(text("UPDATE exercises SET teknik = 'versi admin' WHERE nama = 'Squat'"))
+        conn.execute(text("UPDATE exercises SET teknik = NULL WHERE nama = 'Plank'"))
+    try:
+        with database.begin() as conn:
+            assert init_db.seed(conn)["teknik gerakan"] == 1     # hanya yang kosong yang diisi
+        with database.connect() as conn:
+            teknik = dict(conn.execute(text("SELECT nama, teknik FROM exercises WHERE nama IN ('Squat', 'Plank')")).all())
+        assert teknik == {"Squat": "versi admin", "Plank": seed_data.TEKNIK["Plank"]}
+    finally:
+        with database.begin() as conn:
+            conn.execute(text("UPDATE exercises SET teknik = :t WHERE nama = 'Squat'"), {"t": seed_data.TEKNIK["Squat"]})
+
+    data = load_from_database(database)
+    assert data.exercises["dada"][0]["teknik"] == seed_data.TEKNIK["Bench Press"]
 
 
 def test_endpoint_data_gym(client):

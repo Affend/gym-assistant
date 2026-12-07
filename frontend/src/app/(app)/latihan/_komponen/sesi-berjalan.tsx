@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Check, MessageCircleQuestion, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { buddy } from "@/lib/buddy";
 import { caraCatat, fmtAngka, fmtSet, jam, namaSplit } from "@/lib/format";
 import { useKini } from "@/lib/kini";
 import {
@@ -156,6 +157,15 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
             ))}
           </SelectContent>
         </Select>
+        {g && (
+          <button
+            type="button"
+            className="flex items-center gap-1.5 text-xs text-violet transition-colors hover:text-neon"
+            onClick={() => buddy.tanya(`Gimana form ${g.nama} yang benar? Kasih poin pentingnya.`)}
+          >
+            <MessageCircleQuestion className="size-3.5" /> Tanya Buddy cara {g.nama} yang benar
+          </button>
+        )}
       </Field>
 
       {cara === "rep" ? (

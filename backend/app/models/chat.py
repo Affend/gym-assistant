@@ -1,4 +1,4 @@
-"""Riwayat chat GymBot (dipakai di Fase 2 untuk percakapan multi-turn)."""
+"""Riwayat chat Buddy (dipakai di Fase 2 untuk percakapan multi-turn)."""
 
 import uuid
 from datetime import datetime

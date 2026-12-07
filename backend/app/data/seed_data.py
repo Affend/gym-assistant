@@ -73,6 +73,219 @@ EXERCISES = {
     "kardio":   [{"nama": "Treadmill Incline Walk", "set": 1, "rep": "20-30 menit"}, {"nama": "Cycling", "set": 1, "rep": "20-30 menit"}, {"nama": "HIIT Sprint", "set": 1, "rep": "15 menit"}, {"nama": "Jump Rope", "set": 1, "rep": "10 menit"}],
 }
 
+# Teknik tiap gerakan (kolom exercises.teknik) — dipakai Buddy supaya tips form tidak dikarang.
+# Urutan isi: posisi awal, gerakan, napas, lalu kesalahan umum.
+TEKNIK = {
+    # --- dada ---
+    "Bench Press": (
+        "Dorong barbel ke atas sambil berbaring telentang di bench datar; melatih dada, bahu depan, dan trisep. "
+        "Berbaring dengan mata tepat di bawah bar, kaki menapak rata di lantai. Tarik kedua bahu ke belakang dan ke "
+        "bawah sampai dada membusung; bokong dan punggung atas tetap menempel bench. Genggam bar sedikit "
+        "lebih lebar dari bahu, pergelangan lurus. Tarik napas, turunkan bar pelan dan terkendali ke dada bawah (sekitar "
+        "garis puting) dengan siku 45-70 derajat dari badan, lalu dorong naik sambil buang napas sampai lengan lurus. "
+        "Kesalahan umum: bar dipantulkan di dada, bokong terangkat, siku melebar 90 derajat, beban berat tanpa spotter."
+    ),
+    "Incline Dumbbell Press": (
+        "Dorong dumbbell ke atas sambil bersandar di bench miring; menekankan dada atas, bahu depan, dan trisep. "
+        "Atur sandaran bench 30-45 derajat. Bersandar dengan dumbbell di samping dada atas, bahu ditarik ke belakang, "
+        "kaki menapak lantai. Dorong dumbbell ke atas dada atas sambil buang napas, lalu turunkan pelan sambil tarik "
+        "napas sampai siku sedikit di bawah bench, siku sekitar 45 derajat dari badan. Kesalahan umum: sandaran terlalu "
+        "tegak (jadi latihan bahu), punggung melengkung berlebihan, dumbbell dibenturkan di atas, turun terlalu cepat."
+    ),
+    "Chest Fly": (
+        "Gerakan membuka-menutup lengan seperti memeluk; mengisolasi otot dada. "
+        "Bisa dengan dumbbell di bench datar atau dengan cable. Mulai dengan lengan di depan/atas dada, siku sedikit "
+        "ditekuk dan sudutnya dikunci sepanjang gerakan. Buka lengan ke samping membentuk busur lebar sambil tarik napas "
+        "sampai dada terasa meregang (tangan kira-kira sejajar dada), lalu rapatkan lagi seperti memeluk pohon sambil "
+        "buang napas. Kesalahan umum: siku ditekuk-diluruskan sehingga jadi gerakan press, turun terlalu dalam sampai "
+        "bahu sakit, beban terlalu berat."
+    ),
+    "Push Up": (
+        "Mendorong badan dari lantai dengan tangan tanpa alat; melatih dada, bahu, trisep, dan otot inti. "
+        "Tangan sedikit lebih lebar dari bahu, badan lurus dari kepala sampai tumit dengan perut dan bokong dikencangkan. "
+        "Turunkan badan sambil tarik napas sampai dada hampir menyentuh lantai, siku sekitar 45 derajat dari badan, "
+        "lalu dorong naik sambil buang napas sampai lengan lurus. Kesalahan umum: pinggul turun atau menungging, kepala "
+        "menunduk duluan, siku melebar 90 derajat, gerakan setengah-setengah. Masih terlalu berat? Mulai dari push up "
+        "lutut atau tangan bertumpu di bangku."
+    ),
+    # --- punggung ---
+    "Deadlift": (
+        "Angkat barbel dari lantai sampai berdiri tegak; melatih punggung bawah, bokong, paha belakang, dan genggaman. "
+        "Berdiri dengan bar di atas tengah telapak kaki, kaki selebar pinggul. Tekuk pinggul dan lutut, genggam bar tepat "
+        "di luar lutut. Punggung netral (tidak membungkuk), dada naik, tarik napas dalam dan kencangkan perut. Dorong "
+        "lantai dengan kaki sambil meluruskan pinggul dan lutut bersamaan, bar tetap menempel tulang kering dan paha. "
+        "Di atas berdiri tegak tanpa melengkung ke belakang, lalu turunkan dengan mendorong pinggul ke belakang. "
+        "Kesalahan umum: punggung membulat, bar menjauh dari badan, bar disentak dari lantai, pinggul naik duluan."
+    ),
+    "Lat Pulldown": (
+        "Tarik bar dari atas ke dada di mesin cable sambil duduk; melatih otot punggung lebar (lats) dan bisep. "
+        "Duduk dengan paha terkunci di bawah bantalan, genggam bar sedikit lebih lebar dari bahu, dada sedikit dibusungkan "
+        "dan badan condong ke belakang sedikit saja. Tarik bar ke dada atas sambil buang napas — bayangkan menarik siku ke "
+        "bawah dan ke samping badan sampai tulang belikat turun dan merapat. Naikkan pelan sambil tarik napas sampai lengan "
+        "hampir lurus. Kesalahan umum: menarik bar ke belakang leher, mengayun badan, menarik hanya pakai lengan."
+    ),
+    "Barbell Row": (
+        "Tarik barbel ke perut dengan badan membungkuk; melatih punggung tengah, lats, dan bisep. "
+        "Genggam bar selebar bahu, lutut sedikit ditekuk, condongkan badan dari pinggul sampai sekitar 45 derajat atau "
+        "lebih rendah dengan punggung netral. Tarik bar ke perut bawah sambil buang napas, siku diarahkan ke belakang "
+        "dan tulang belikat dirapatkan. Turunkan pelan dan terkendali sambil tarik napas sampai lengan lurus. Kesalahan umum: "
+        "punggung membulat, badan naik-turun mengayun, menarik ke dada dengan siku melebar."
+    ),
+    "Pull Up": (
+        "Menarik badan sendiri ke atas sambil bergantung di palang; melatih punggung lebar (lats), bisep, dan genggaman. "
+        "Gantung di bar dengan genggaman overhand (telapak menghadap depan) sedikit lebih lebar dari bahu, lengan lurus. "
+        "Tekan tulang belikat ke bawah, kencangkan perut, lalu tarik badan sampai dagu melewati bar sambil buang napas. "
+        "Turun pelan sampai lengan hampir lurus lagi. Kesalahan umum: mengayun badan, setengah gerakan, dagu dijulurkan "
+        "supaya lewat bar. Belum kuat? Pakai band bantuan, mesin assisted pull up, atau latihan negatif (turun pelan "
+        "3-5 detik)."
+    ),
+    # --- kaki ---
+    "Squat": (
+        "Jongkok lalu berdiri lagi dengan barbel di punggung; melatih paha depan, bokong, dan paha belakang. "
+        "Kaki selebar bahu atau sedikit lebih, ujung kaki agak serong ke luar, bar di punggung atas (bukan di leher). "
+        "Tarik napas dan kencangkan perut, lalu turun dengan mendorong pinggul ke belakang dan menekuk lutut bersamaan. "
+        "Lutut searah ujung kaki, tumit tetap menempel lantai, dada tegak, punggung netral. Turun sampai paha minimal "
+        "sejajar lantai kalau mobilitas memungkinkan, lalu dorong naik lewat seluruh telapak kaki sambil buang napas. "
+        "Kesalahan umum: lutut masuk ke dalam, tumit terangkat, punggung bawah membulat di bawah."
+    ),
+    "Leg Press": (
+        "Mendorong platform beban dengan kaki sambil duduk di mesin; melatih paha depan dan bokong. "
+        "Duduk dengan punggung dan bokong menempel sandaran, kaki di tengah platform selebar bahu. Lepas pengaman, "
+        "turunkan platform pelan sambil tarik napas sampai lutut sekitar 90 derajat tanpa bokong terangkat dari sandaran. "
+        "Dorong lewat tumit dan tengah telapak kaki sambil buang napas sampai kaki hampir lurus. Kesalahan umum: lutut "
+        "dikunci lurus di atas, turun terlalu dalam sampai punggung bawah terangkat, lutut masuk ke dalam."
+    ),
+    "Lunges": (
+        "Melangkah ke depan lalu menurunkan badan, kaki bergantian; melatih paha, bokong, dan keseimbangan. "
+        "Berdiri tegak lalu langkahkan satu kaki ke depan cukup jauh. Turunkan badan lurus ke bawah sampai kedua lutut "
+        "sekitar 90 derajat dan lutut belakang hampir menyentuh lantai. Lutut depan searah ujung kaki, badan tetap tegak. "
+        "Dorong lewat tumit kaki depan untuk kembali, lalu ganti kaki. Kesalahan umum: langkah terlalu pendek sampai tumit "
+        "depan terangkat, badan condong jauh ke depan, lutut depan masuk ke dalam."
+    ),
+    "Leg Curl": (
+        "Menekuk lutut melawan beban di mesin; mengisolasi paha belakang (hamstring). "
+        "Atur mesin supaya lutut sejajar poros mesin dan bantalan berada tepat di atas pergelangan kaki. Tekuk lutut, "
+        "tarik bantalan ke arah bokong sambil buang napas, tahan sebentar, lalu turunkan pelan sambil tarik napas sampai "
+        "kaki hampir lurus. Pinggul tetap menempel bantalan. Kesalahan umum: pinggul terangkat, beban disentak, fase "
+        "turun terlalu cepat."
+    ),
+    # --- bahu ---
+    "Overhead Press": (
+        "Dorong barbel dari depan bahu lurus ke atas kepala sambil berdiri; melatih bahu, trisep, dan otot inti. "
+        "Berdiri dengan kaki selebar pinggul, bar di depan bahu, genggaman sedikit lebih lebar dari bahu, siku sedikit "
+        "di depan bar. Kencangkan perut dan bokong supaya punggung tidak melengkung. Dorong bar lurus ke atas sambil "
+        "buang napas — tarik kepala sedikit ke belakang supaya bar lewat, lalu majukan kepala lagi saat bar di atas. "
+        "Di puncak lengan lurus dan bar sejajar telinga, lalu turunkan pelan ke bahu. Kesalahan umum: punggung "
+        "bawah melengkung ke belakang, dibantu dorongan lutut, bar melengkung jauh ke depan."
+    ),
+    "Lateral Raise": (
+        "Angkat dumbbell ke samping badan; mengisolasi bahu samping supaya bahu terlihat lebar. "
+        "Berdiri tegak, dumbbell di samping badan, siku sedikit ditekuk. Angkat dumbbell ke samping sambil buang napas "
+        "sampai lengan sejajar bahu — pimpin dengan siku, bukan tangan. Turunkan pelan 2-3 detik. Pakai beban ringan. "
+        "Kesalahan umum: mengayun badan, bahu ikut terangkat ke arah telinga, mengangkat lebih tinggi dari bahu."
+    ),
+    "Front Raise": (
+        "Angkat beban lurus ke depan badan; melatih bahu depan. "
+        "Berdiri tegak dengan dumbbell atau plate di depan paha, siku sedikit ditekuk. Angkat lurus ke depan sambil buang "
+        "napas sampai setinggi bahu, tahan sebentar, lalu turunkan pelan. Perut tetap kencang. Kesalahan umum: badan "
+        "mengayun ke belakang, beban terlalu berat, mengangkat terlalu tinggi."
+    ),
+    "Shrug": (
+        "Angkat bahu ke arah telinga sambil memegang beban; melatih trapezius (otot leher dan bahu atas). "
+        "Berdiri tegak memegang dumbbell atau barbell, lengan lurus. Angkat bahu lurus ke atas mendekati telinga, tahan "
+        "1-2 detik, lalu turunkan pelan sampai bahu meregang. Kesalahan umum: bahu diputar (tidak perlu dan membebani "
+        "sendi), siku ditekuk, kepala maju ke depan, rentang gerak pendek karena beban terlalu berat."
+    ),
+    # --- lengan ---
+    "Barbell Curl": (
+        "Menekuk siku untuk mengangkat barbel ke arah bahu; melatih bisep. "
+        "Berdiri tegak, genggam bar underhand (telapak menghadap depan) selebar bahu, siku menempel di samping badan. "
+        "Tekuk siku untuk mengangkat bar sambil buang napas sampai bisep berkontraksi penuh, lalu turunkan pelan sampai "
+        "lengan hampir lurus. Kesalahan umum: mengayun pinggang, siku bergeser ke depan, turun terlalu cepat."
+    ),
+    "Tricep Pushdown": (
+        "Mendorong rope atau bar cable ke bawah dengan meluruskan siku; mengisolasi trisep (lengan belakang). "
+        "Berdiri menghadap mesin cable, genggam rope atau bar, siku menempel di samping badan, badan sedikit condong ke "
+        "depan. Dorong ke bawah sambil buang napas sampai lengan lurus (kalau pakai rope, buka sedikit ke samping di "
+        "bawah). Naikkan pelan sampai lengan bawah sedikit melewati sejajar lantai; siku tetap diam. Kesalahan umum: "
+        "siku ikut maju-mundur, badan menindih beban, beban terlalu berat."
+    ),
+    "Hammer Curl": (
+        "Curl dumbbell dengan genggaman seperti memegang palu; melatih bisep, brachialis, dan lengan bawah. "
+        "Berdiri tegak, dumbbell di samping badan dengan telapak tangan saling berhadapan (seperti memegang palu), siku "
+        "menempel badan. Angkat dumbbell sambil buang napas sampai mendekati bahu, lalu turunkan pelan. Boleh bergantian "
+        "atau bersamaan. Kesalahan umum: mengayun badan, siku bergerak ke depan, pergelangan ikut diputar."
+    ),
+    "Dips": (
+        "Menurunkan dan menaikkan badan dengan bertumpu di dua palang sejajar; melatih trisep, dada bawah, dan bahu depan. "
+        "Pegang palang dips dan angkat badan dengan lengan lurus, bahu ditekan ke bawah menjauhi telinga. Turunkan badan "
+        "sambil tarik napas sampai lengan atas kira-kira sejajar lantai (siku sekitar 90 derajat), lalu dorong naik "
+        "sambil buang napas. Badan tegak = fokus trisep, condong ke depan = lebih kena dada. Kesalahan umum: turun "
+        "terlalu dalam sampai bahu sakit, bahu naik ke telinga, siku melebar. Belum kuat? Pakai mesin assisted dips "
+        "atau bench dips."
+    ),
+    # --- perut ---
+    "Plank": (
+        "Menahan badan lurus bertumpu di lengan bawah dan ujung kaki; melatih otot inti dan perut secara statis. "
+        "Bertumpu pada lengan bawah dengan siku tepat di bawah bahu, kaki lurus ke belakang. Badan lurus dari kepala "
+        "sampai tumit: kencangkan perut, bokong, dan paha. Pandangan ke lantai, leher netral, napas tetap normal "
+        "(jangan ditahan). Kesalahan umum: pinggul turun sampai punggung bawah melengkung, pinggul terlalu tinggi, "
+        "menahan napas. Lebih baik 30 detik dengan form rapi daripada 60 detik asal-asalan."
+    ),
+    "Hanging Leg Raise": (
+        "Angkat kaki sambil bergantung di palang; melatih perut bagian bawah dan otot pinggul. "
+        "Gantung di bar dengan genggaman selebar bahu, bahu aktif (tidak lunglai). Angkat kaki — lurus, atau ditekuk "
+        "untuk versi lebih mudah — sampai paha minimal sejajar lantai sambil buang napas, dan gulung panggul sedikit "
+        "ke atas supaya perut bawah bekerja. Turunkan pelan tanpa mengayun. Kesalahan umum: mengayun badan pakai "
+        "momentum, hanya mengangkat kaki tanpa menggulung panggul, turun terlalu cepat."
+    ),
+    "Cable Crunch": (
+        "Menggulung badan ke bawah sambil berlutut menarik cable; melatih otot perut (six pack) dengan beban. "
+        "Berlutut menghadap mesin cable, pegang rope di samping kepala, pinggul tetap diam. Gulung badan ke bawah dengan "
+        "mendekatkan rusuk ke panggul sambil buang napas, siku menuju paha, lalu kembali pelan sampai perut meregang. "
+        "Kesalahan umum: menarik pakai lengan, pinggul ikut maju-mundur (jadi gerakan pinggul, bukan perut), beban "
+        "terlalu berat."
+    ),
+    "Russian Twist": (
+        "Memutar badan ke kiri dan kanan sambil duduk condong ke belakang; melatih perut samping (obliques). "
+        "Duduk dengan lutut ditekuk, badan condong ke belakang sekitar 45 derajat dengan punggung lurus. Tangan dirapatkan "
+        "atau memegang beban di depan dada. Putar badan dari rusuk ke kiri dan kanan bergantian — bahu ikut berputar, "
+        "bukan hanya tangan. Kaki menapak lantai lebih mudah, kaki diangkat lebih sulit. Kesalahan umum: punggung "
+        "membulat, hanya mengayun tangan, gerakan terlalu cepat."
+    ),
+    # --- kardio ---
+    "Treadmill Incline Walk": (
+        "Jalan kaki di treadmill yang dibuat menanjak; kardio intensitas rendah-sedang yang ramah sendi untuk membakar kalori. "
+        "Atur kemiringan 5-12% dan kecepatan jalan sekitar 4,5-6 km/jam sesuai kemampuan. Berjalan tegak dengan langkah "
+        "alami dan lengan berayun. Usahakan tidak berpegangan ke pegangan treadmill karena mengurangi kerja kaki dan "
+        "merusak postur. Targetnya napas agak cepat tapi masih bisa ngobrol. Kesalahan umum: berpegangan sambil condong "
+        "ke belakang, kemiringan terlalu tinggi sampai harus berpegangan."
+    ),
+    "Cycling": (
+        "Bersepeda di sepeda statis; kardio ramah sendi untuk jantung dan kaki. "
+        "Atur tinggi sadel supaya lutut masih sedikit ditekuk saat pedal di posisi paling bawah. Punggung netral, bahu "
+        "rileks, pegangan tidak dicengkeram kuat. Kayuh dengan irama stabil sekitar 80-100 putaran per menit dan "
+        "resistensi sedang — napas agak cepat tapi masih bisa ngobrol. Kesalahan umum: sadel terlalu rendah (lutut "
+        "cepat sakit), pinggul bergoyang karena sadel terlalu tinggi, resistensi terlalu ringan."
+    ),
+    "HIIT Sprint": (
+        "Lari cepat diselingi jalan atau jogging (interval intensitas tinggi); kardio singkat yang membakar banyak kalori. "
+        "Pemanasan dulu 3-5 menit jalan atau jogging ringan. Lalu ulangi: sprint 20-30 detik dengan usaha hampir "
+        "maksimal, diikuti 60-90 detik jalan atau jogging pelan untuk pulih. Akhiri dengan 3-5 menit pendinginan. "
+        "Saat sprint badan sedikit condong ke depan, lengan berayun kuat, mendarat di bagian depan telapak kaki. "
+        "Kesalahan umum: tanpa pemanasan, istirahat terlalu singkat sampai sprint berikutnya lemah, terlalu sering "
+        "(cukup 1-3x seminggu)."
+    ),
+    "Jump Rope": (
+        "Lompat tali (skipping); kardio untuk jantung, betis, dan koordinasi. "
+        "Pegang gagang di samping pinggul dengan siku dekat badan. Putar tali dengan pergelangan tangan, bukan seluruh "
+        "lengan. Lompat rendah (2-3 cm) dengan bagian depan telapak kaki, lutut sedikit ditekuk untuk meredam. Pemula "
+        "bisa mulai dengan interval 30 detik lompat, 30 detik istirahat. Kesalahan umum: lompat terlalu tinggi, "
+        "mendarat dengan tumit, memutar tali dengan bahu, panjang tali tidak pas (saat tali diinjak di tengah, "
+        "gagangnya sebaiknya sampai sekitar ketiak)."
+    ),
+}
+
 
 # =========================================================================
 # 3. DATASET PROGRAM

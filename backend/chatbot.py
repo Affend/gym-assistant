@@ -1,6 +1,6 @@
 """
 =========================================================================
- GYMBOT CHATBOT (CLI) — Ollama + data gym
+ GYM ASSISTANT CHATBOT (CLI) — Ollama + data gym
 =========================================================================
 CARA PAKAI (dari folder backend):
 
@@ -67,7 +67,7 @@ def chat_loop():
     }.get(CHAT_MODE, CHAT_MODE)
 
     print("=" * 65)
-    print(f"  GYMBOT — {mode_label}")
+    print(f"  GYM ASSISTANT · AI BUDDY — {mode_label}")
     print(f"  Sumber data: {data.source}")
     print("=" * 65)
     print("  Contoh pertanyaan:")
@@ -99,10 +99,10 @@ def chat_loop():
                 try:
                     print_jadwal(generate_weekly_schedule(program=parts[1], berat_badan_kg=float(parts[2])))
                 except (ValueError, KeyError) as e:
-                    print(f"GymBot: {e}")
+                    print(f"Buddy: {e}")
                 continue
 
-        print("\nGymBot: ", end="", flush=True)
+        print("\nBuddy: ", end="", flush=True)
         if CHAT_MODE == "ollama":
             _via_ollama(query, riwayat)
         elif CHAT_MODE == "fastapi":

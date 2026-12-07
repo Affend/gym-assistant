@@ -1,4 +1,4 @@
-"""Perhitungan profil user (usia, berat terbaru, TDEE, target harian) + ringkasan untuk GymBot."""
+"""Perhitungan profil user (usia, berat terbaru, TDEE, target harian) + ringkasan untuk Buddy."""
 
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -96,7 +96,7 @@ def _latihan_7_hari(db: Session, user: User) -> list[str]:
 
 
 def _rencana_hari_ini(db: Session, user: User, r: Ringkasan) -> str:
-    """Jadwal hari ini lengkap dengan gerakannya, supaya GymBot tidak mengarang gerakan."""
+    """Jadwal hari ini lengkap dengan gerakannya, supaya Buddy tidak mengarang gerakan."""
     quest = db.scalar(
         select(UserQuest).where(
             UserQuest.user_id == user.id, UserQuest.tipe == "daily", UserQuest.tanggal == r.hari
@@ -120,7 +120,7 @@ def _rencana_hari_ini(db: Session, user: User, r: Ringkasan) -> str:
 
 
 def konteks_user(db: Session, user: User) -> str:
-    """Ringkasan singkat tentang user untuk system prompt GymBot."""
+    """Ringkasan singkat tentang user untuk system prompt Buddy."""
     s = user.stats
     baris = [f"Nama: {user.nama}. Level {s.level}, Rank {s.rank}, streak {s.streak_hari} hari."]
 

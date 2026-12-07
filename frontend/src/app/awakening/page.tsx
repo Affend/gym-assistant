@@ -5,6 +5,8 @@ import { cn } from "cn";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { Logo } from "@/components/brand";
+import { AiBuddy } from "@/components/buddy/buddy";
 import { MemuatSistem, PesanGalat, SystemPanel, TeksSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import { ApiError, keluar } from "@/lib/api";
@@ -133,7 +135,8 @@ export default function AwakeningPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-5 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center gap-5 px-4 pt-8 pb-24">
+      <Logo className="self-center" />
       <div className="flex items-center justify-between gap-3">
         <p className="sys-label">Kalibrasi Awal</p>
         {TAHAP[aktif] >= 1 && TAHAP[aktif] <= 3 && <IndikatorTahap tahap={TAHAP[aktif]} />}
@@ -144,7 +147,7 @@ export default function AwakeningPage() {
           <div className="space-y-6">
             <TeksSistem
               baris={[
-                `Halo, ${user.nama}. Sistem GymBot aktif.`,
+                `Halo, ${user.nama}. Sistem Gym Assistant aktif.`,
                 "Sebelum perjalanan dimulai, Sistem perlu mengenal tubuhmu.",
                 "Kalibrasi terdiri dari 3 tahap: pemindaian tubuh, pemilihan jalur, dan uji kemampuan.",
                 "Hasilnya menentukan rank dan stat awalmu.",
@@ -196,6 +199,7 @@ export default function AwakeningPage() {
           </button>
         </p>
       )}
+      <AiBuddy />
     </main>
   );
 }

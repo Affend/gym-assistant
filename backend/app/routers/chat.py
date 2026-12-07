@@ -1,5 +1,5 @@
 """
-Chat GymBot untuk user yang login: jawaban dikirim bertahap (streaming) lewat
+Chat Buddy untuk user yang login: jawaban dikirim bertahap (streaming) lewat
 Server-Sent Events, riwayat disimpan per percakapan.
 
 Format stream (text/event-stream), urutannya:
@@ -23,11 +23,12 @@ from app.deps import CurrentUser, DbSession
 from app.models import ChatConversation, ChatMessage
 from app.schemas.chat import ChatIn, ConversationDetail, ConversationOut, MessageOut
 from app.services.ai import OllamaError, stream_chat
+from app.services.jadwal import ringkas_jadwal
 from app.services.profile import konteks_user
 from app.services.prompts import build_messages
 from app.services.retrieval import catatan_untuk
 
-router = APIRouter(prefix="/chat", tags=["chat GymBot"])
+router = APIRouter(prefix="/chat", tags=["chat Buddy"])
 
 JUDUL_MAKS = 60
 
@@ -57,7 +58,7 @@ def _simpan_jawaban(conversation_id: uuid.UUID, isi: str) -> int:
 
 @router.post("/stream")
 def chat_stream(body: ChatIn, user: CurrentUser, db: DbSession):
-    """Kirim pesan ke GymBot. GymBot tahu profil, level, program, dan latihan terakhirmu."""
+    """Kirim pesan ke Buddy. Buddy tahu profil, level, program, dan latihan terakhirmu."""
     if body.conversation_id:
         conv = _get_conversation(db, user.id, body.conversation_id)
     else:
@@ -74,11 +75,15 @@ def chat_stream(body: ChatIn, user: CurrentUser, db: DbSession):
     ).all()
     riwayat = [{"role": m.role, "content": m.isi} for m in reversed(terakhir)]
 
+    # Di halaman Jadwal pertanyaannya hampir selalu soal minggu ini — beri jadwal lengkap supaya tidak dikarang.
+    jadwal = ringkas_jadwal(db, user) if body.halaman == "jadwal" and user.profile is not None else None
     messages = build_messages(
         body.pesan,
         catatan=catatan_untuk(body.pesan) or None,
         user_context=konteks_user(db, user),
         riwayat=riwayat,
+        halaman=body.halaman,
+        jadwal=jadwal,
     )
     db.add(ChatMessage(conversation_id=conv.id, role="user", isi=body.pesan))
     db.commit()
@@ -103,7 +108,8 @@ def chat_stream(body: ChatIn, user: CurrentUser, db: DbSession):
     return StreamingResponse(
         event_stream(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        # no-transform: proxy (mis. rewrite Next.js) jangan meng-gzip stream — gzip menahan token sampai selesai.
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
 

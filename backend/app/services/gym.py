@@ -4,6 +4,7 @@ Semua data diambil dari get_data() (database, atau seed kalau offline).
 """
 
 import random
+import re
 
 from app.data import get_data
 
@@ -49,6 +50,26 @@ def cari_faq(query: str, top_n: int = 3) -> list:
 
     hasil_skor.sort(key=lambda x: x[0], reverse=True)
     return [j for _, j in hasil_skor[:top_n]]
+
+
+def _pola_gerakan(nama: str) -> re.Pattern:
+    """"Push Up" → cocok dengan "push up", "push-up", "pushup", "push ups"; "Lunges" → juga "lunge"."""
+    kata = [re.escape(k.removesuffix("s")) + "s?" for k in nama.lower().split()]
+    return re.compile(r"\b" + r"[\s-]*".join(kata) + r"\b")
+
+
+def cari_gerakan(query: str, top_n: int = 2) -> list[tuple[str, dict]]:
+    """Gerakan yang namanya disebut di pertanyaan → [(kategori, gerakan)], nama terpanjang dulu
+    supaya "incline dumbbell press" tidak kalah dari gerakan lain yang lebih umum."""
+    q = query.lower()
+    hasil = [
+        (kat, e)
+        for kat, daftar in get_data().exercises.items()
+        for e in daftar
+        if _pola_gerakan(e["nama"]).search(q)
+    ]
+    hasil.sort(key=lambda x: len(x[1]["nama"]), reverse=True)
+    return hasil[:top_n]
 
 
 def cari_makanan_relevan(query: str, top_n: int = 5) -> list:

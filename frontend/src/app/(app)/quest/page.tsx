@@ -1,10 +1,11 @@
 "use client";
 
-import { Swords } from "lucide-react";
+import { ScrollText, Swords } from "lucide-react";
 import { toast } from "sonner";
 
 import { GerbangApp } from "@/components/gerbang-app";
 import { QuestCard } from "@/components/quest-card";
+import { JudulHalaman } from "@/components/system/judul";
 import { PesanGalat, SystemPanel, TeksSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import { useKini } from "@/lib/kini";
@@ -21,10 +22,12 @@ function IsiQuest() {
 
   return (
     <>
-      <div>
-        <p className="sys-label">Quest Board</p>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight">Misi hari ini</h1>
-      </div>
+      <JudulHalaman
+        ikon={ScrollText}
+        label="Quest Board"
+        judul="Misi hari ini"
+        sub="Selesaikan quest untuk XP, stat, dan menjaga streak."
+      />
 
       {board.isPending && (
         <SystemPanel judul="Menyusun Quest">

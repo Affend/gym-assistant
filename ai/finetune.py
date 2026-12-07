@@ -1,6 +1,6 @@
 """
 =========================================================================
- GYMBOT FINE-TUNING SCRIPT
+ GYM ASSISTANT FINE-TUNING SCRIPT
 =========================================================================
 Script ini melakukan 2 hal:
 1. Buat model custom "gymbot" dari Modelfile (kepribadian + parameter)
@@ -9,14 +9,14 @@ Script ini melakukan 2 hal:
 
 Catatan: ini belum fine-tuning bobot model — kepribadian ditanam lewat
 blok SYSTEM di Modelfile. Backend juga membaca blok SYSTEM yang sama,
-jadi kepribadian GymBot cukup diubah di Modelfile saja.
+jadi kepribadian Buddy cukup diubah di Modelfile saja.
 
 CARA PAKAI (dari root proyek, pakai python dari virtualenv backend):
     backend/.venv/Scripts/python ai/finetune.py
 
 PRASYARAT:
     - Ollama sudah terinstall dan jalan
-    - llama3.2 sudah didownload (ollama pull llama3.2)
+    - qwen2.5:7b sudah didownload (ollama pull qwen2.5:7b) — base model di Modelfile
     - Modelfile & training_data.jsonl ada di folder ai/ (sama dengan script ini)
 =========================================================================
 """
@@ -143,7 +143,7 @@ def test_model(n_samples=3):
                 "stream": False,
             }, timeout=120)
             jawaban_model = r.json()["message"]["content"]
-            print(f"GymBot     : {jawaban_model[:200]}...")
+            print(f"Buddy     : {jawaban_model[:200]}...")
         except Exception as e:
             print(f"Error test: {e}")
 
@@ -163,13 +163,13 @@ def lihat_model_tersedia():
             for m in models:
                 print(f"  - {m['name']} ({round(m.get('size', 0) / 1e9, 1)} GB)")
         else:
-            print("  Belum ada model. Jalankan: ollama pull llama3.2")
+            print("  Belum ada model. Jalankan: ollama pull qwen2.5:7b")
     except requests.exceptions.RequestException:
         print("  Tidak bisa konek ke Ollama.")
 
 
 if __name__ == "__main__":
-    print("\n GYMBOT FINE-TUNING SCRIPT")
+    print("\n GYM ASSISTANT FINE-TUNING SCRIPT")
     print("=" * 60)
 
     # Cek Ollama jalan

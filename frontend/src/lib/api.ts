@@ -30,7 +30,7 @@ const LABEL_FIELD: Record<string, string> = {
 
 type DetailValidasi = { loc?: (string | number)[]; msg?: string };
 
-function pesanDari(data: unknown, status: number): string {
+export function pesanDari(data: unknown, status: number): string {
   const detail = (data as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail) && detail.length > 0) {

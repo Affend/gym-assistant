@@ -33,7 +33,11 @@ def _from_seed() -> GymData:
 
     return GymData(
         foods=seed_data.FOODS,
-        exercises=seed_data.EXERCISES,
+        # Bentuknya disamakan dengan hasil repository.py (kolom teknik ikut di tiap gerakan).
+        exercises={
+            kat: [{**e, "teknik": seed_data.TEKNIK.get(e["nama"])} for e in daftar]
+            for kat, daftar in seed_data.EXERCISES.items()
+        },
         programs=seed_data.PROGRAMS,
         faq=seed_data.FAQ_DATA,
         source="seed",

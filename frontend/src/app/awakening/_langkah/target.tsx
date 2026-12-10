@@ -4,9 +4,9 @@ import { motion } from "motion/react";
 
 import { TeksSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
+import { namaProgram } from "@/lib/program";
 import type { Profile } from "@/lib/types";
 
-import { namaProgram } from "./program";
 
 const angka = new Intl.NumberFormat("id-ID");
 

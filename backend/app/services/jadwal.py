@@ -29,7 +29,9 @@ def jadwal_minggu(db: Session, user: User) -> dict:
 
     gerakan: dict[str, list[dict]] = {}
     for e in db.scalars(
-        select(Exercise).where(Exercise.kategori.in_({s for s in split if s})).order_by(Exercise.id)
+        select(Exercise)
+        .where(Exercise.kategori.in_({s for s in split if s}), Exercise.utama.is_(True))
+        .order_by(Exercise.id)
     ):
         gerakan.setdefault(e.kategori, []).append(
             {"id": e.id, "nama": e.nama, "set": min(e.jml_set, maks_set), "rep": e.rep}

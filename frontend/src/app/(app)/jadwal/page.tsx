@@ -4,13 +4,13 @@ import { cn } from "cn";
 import { CalendarDays, Check, MessageCircleQuestion, Moon, X } from "lucide-react";
 import { motion } from "motion/react";
 
-import { namaProgram } from "@/app/awakening/_langkah/program";
 import { GerbangApp } from "@/components/gerbang-app";
 import { JudulHalaman } from "@/components/system/judul";
 import { MemuatSistem, PesanGalat } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import { buddy } from "@/lib/buddy";
 import { namaSplit, tanggalKalender } from "@/lib/format";
+import { namaProgram } from "@/lib/program";
 import { useJadwal } from "@/lib/queries";
 import type { HariJadwal } from "@/lib/types";
 

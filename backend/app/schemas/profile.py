@@ -17,12 +17,15 @@ def hitung_usia(tanggal_lahir: date, hari_ini: date) -> int:
 
 
 class ProfileIn(BaseModel):
-    """Data onboarding. Dikirim ulang (PUT) untuk mengubah profil atau mencatat berat terbaru."""
+    """
+    Data onboarding. Dikirim ulang (PUT) untuk mengubah profil. `berat_kg` dicatat sebagai timbangan
+    hari ini — wajib saat onboarding, boleh dikosongkan saat hanya mengubah data lain.
+    """
 
     jenis_kelamin: Literal["pria", "wanita"]
     tanggal_lahir: date
     tinggi_cm: float = Field(ge=100, le=250)
-    berat_kg: float = Field(ge=30, le=300)
+    berat_kg: float | None = Field(default=None, ge=30, le=300)
     aktivitas: Aktivitas = Field(description="sedentari | ringan | sedang | aktif | sangat_aktif")
     program: str = Field(description="key program, mis. bulking, cutting, diet_body_contest")
     zona_waktu: str = "Asia/Jakarta"
@@ -45,6 +48,39 @@ class ProfileIn(BaseModel):
         return v
 
 
+class ImtOut(BaseModel):
+    """Indeks Massa Tubuh (kategori Kemenkes RI + zona "ramping" di batas bawah normal)."""
+
+    nilai: float
+    kategori: Literal["kurus_berat", "kurus", "ramping", "normal", "gemuk", "obesitas"]
+    label: str
+    berat_normal_min: float      # rentang berat normal untuk tinggi ini (IMT 18,5–25)
+    berat_normal_max: float
+
+
+class KecocokanOut(BaseModel):
+    """Cocok tidaknya program dengan IMT. `saran` = program pengganti kalau kurang cocok."""
+
+    program: str
+    tingkat: Literal["disarankan", "cocok", "perhatian", "tidak_disarankan"]
+    pesan: str
+    saran: list[str]
+
+
+class SaranProgramIn(BaseModel):
+    """Kosongkan untuk memakai tinggi & berat di profil."""
+
+    tinggi_cm: float | None = Field(default=None, ge=100, le=250)
+    berat_kg: float | None = Field(default=None, ge=30, le=300)
+
+
+class SaranProgramOut(BaseModel):
+    tinggi_cm: float
+    berat_kg: float
+    imt: ImtOut
+    program: list[KecocokanOut]
+
+
 class ProfileOut(BaseModel):
     jenis_kelamin: str
     tanggal_lahir: date
@@ -53,10 +89,49 @@ class ProfileOut(BaseModel):
     berat_kg: float
     aktivitas: str
     program: str
+    program_mulai: date
     zona_waktu: str
     tdee_estimasi: int
     target_kalori_harian: int
     target_protein_harian_g: int
+    imt: ImtOut
+    kecocokan: KecocokanOut
+
+
+class ProgramIn(BaseModel):
+    program: str = Field(description="key program baru, mis. bulking")
+
+
+class BeratIn(BaseModel):
+    berat_kg: float = Field(ge=30, le=300)
+
+
+class TitikBeratOut(BaseModel):
+    tanggal: date
+    berat_kg: float
+
+
+class ProgresProgramOut(BaseModel):
+    """Perkembangan sejak program saat ini dimulai — dilihat dulu sebelum ganti fokus."""
+
+    program: str
+    arah: Literal["turun", "naik", "jaga"]      # arah berat yang dituju program
+    mulai: date
+    hari_berjalan: int
+    berat_awal: float | None
+    berat_kini: float | None
+    selisih_kg: float | None                    # None = belum ada timbangan baru sejak mulai
+    laju_kg_per_minggu: float | None
+    timbang_sejak_mulai: int
+    hari_latihan: int
+    target_latihan_per_minggu: int
+    latihan_per_minggu: float
+    quest_selesai: int
+    quest_total: int
+    status: Literal["terlalu_dini", "perlu_timbang", "berkembang", "stagnan", "berlawanan"]
+    judul: str
+    pesan: str
+    riwayat_berat: list[TitikBeratOut]
 
 
 class StatsOut(BaseModel):

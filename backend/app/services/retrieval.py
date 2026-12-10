@@ -23,7 +23,8 @@ from dataclasses import dataclass
 import requests
 
 from app.config import get_settings
-from app.data import GymData, get_data
+from app.data import GymData, gerakan_utama, get_data
+from app.data.seed_data import OTOT_LABEL
 from app.services.gym import cari_faq, cari_gerakan, cari_makanan_relevan, cari_program
 
 log = logging.getLogger(__name__)
@@ -72,12 +73,23 @@ def format_program(nama: str, p: dict) -> str:
 
 
 def format_latihan(kategori: str, daftar: list[dict]) -> str:
-    isi = ", ".join(f"{e['nama']} {e['set']}x{e['rep']}" for e in daftar)
-    return f"Latihan {kategori}: {isi}"
+    isi = ", ".join(f"{e['nama']} {e['set']}x{e['rep']}" for e in gerakan_utama(daftar))
+    teks = f"Latihan {kategori}: {isi}"
+    if variasi := [e["nama"] for e in daftar if not e.get("utama", True)]:
+        teks += f". Variasi lain: {', '.join(variasi)}"
+    return teks
+
+
+def format_otot(otot: list[dict] | None) -> str:
+    """[{"otot": "dada", "persen": 55}, ...] → "dada 55%, trisep 25%, ..." (label ramah user)."""
+    return ", ".join(f"{OTOT_LABEL.get(o['otot'], o['otot'])} {o['persen']}%" for o in otot or [])
 
 
 def format_teknik(e: dict) -> str:
-    return f"Teknik {e['nama']} yang benar: {e['teknik']}"
+    teks = f"Teknik {e['nama']} yang benar: {e['teknik']}"
+    if otot := format_otot(e.get("otot")):
+        teks += f" Perkiraan otot yang bekerja: {otot}."
+    return teks
 
 
 def build_chunks(data: GymData) -> list[Chunk]:

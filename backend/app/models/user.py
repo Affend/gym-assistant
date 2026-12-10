@@ -43,6 +43,8 @@ class UserProfile(CreatedAtMixin, Base):
     tinggi_cm: Mapped[Decimal] = mapped_column(Numeric(5, 1))
     aktivitas: Mapped[str] = mapped_column(String(20))
     program_id: Mapped[int] = mapped_column(ForeignKey("programs.id"))
+    # Tanggal (zona waktu user) program saat ini mulai dipakai — patokan menilai progres sebelum ganti fokus.
+    program_mulai: Mapped[date] = mapped_column(Date, server_default=text("CURRENT_DATE"))
     zona_waktu: Mapped[str] = mapped_column(String(50), server_default="Asia/Jakarta")
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

@@ -51,9 +51,29 @@ def test_chunk_mencakup_semua_data(data_seed):
 
 
 def test_semua_gerakan_punya_teknik():
-    nama = {e["nama"] for daftar in seed_data.EXERCISES.values() for e in daftar}
-    assert set(seed_data.TEKNIK) == nama
+    nama = [e["nama"] for sumber in (seed_data.EXERCISES, seed_data.EXERCISES_TAMBAHAN)
+            for daftar in sumber.values() for e in daftar]
+    assert len(nama) == len(set(nama)) == 52
+    assert set(seed_data.TEKNIK) == set(nama)
     assert all(len(t) > 150 and "Kesalahan umum" in t for t in seed_data.TEKNIK.values())
+
+
+def test_semua_gerakan_punya_alat_dan_persen_otot():
+    nama = {e["nama"] for sumber in (seed_data.EXERCISES, seed_data.EXERCISES_TAMBAHAN)
+            for daftar in sumber.values() for e in daftar}
+    assert set(seed_data.DETAIL) == nama
+    for n, (alat, otot) in seed_data.DETAIL.items():
+        assert alat in seed_data.ALAT_LABEL, n
+        assert set(otot) <= set(seed_data.OTOT_LABEL), n
+        assert sum(otot.values()) == 100, n
+        assert list(otot.values()) == sorted(otot.values(), reverse=True), n   # otot terbesar dulu
+
+
+def test_variasi_tidak_masuk_daftar_latihan_program(data_seed):
+    fakta = retrieval.format_latihan("kaki", data_seed.exercises["kaki"])
+    program, variasi = fakta.split(". Variasi lain: ")
+    assert "Squat 4x8-10" in program and "Goblet Squat" not in program
+    assert "Goblet Squat" in variasi and "Hip Thrust" in variasi
 
 
 def test_teknik_gerakan_dicari_dari_nama(data_seed):
@@ -65,6 +85,16 @@ def test_teknik_gerakan_dicari_dari_nama(data_seed):
     assert kunci("lunge itu ngapain")[0] == "teknik:Lunges"
     assert kunci("bench press vs incline dumbbell press")[:2] == ["teknik:Incline Dumbbell Press", "teknik:Bench Press"]
     assert not [k for k in kunci("bajunya dipakai buat lari") if k.startswith("teknik:")]   # "dipakai" ≠ dips
+    # Nama yang cuma bagian dari nama lain yang disebut tidak ikut: "squat" di "goblet squat".
+    assert [k for k in kunci("goblet squat aman buat pemula?") if k.startswith("teknik:")] == ["teknik:Goblet Squat"]
+    assert [k for k in kunci("dumbbell bench press atau bench press?") if k.startswith("teknik:")] == [
+        "teknik:Dumbbell Bench Press", "teknik:Bench Press"]
+    assert kunci("chest press di mesin gimana")[0] == "teknik:Chest Press Machine"
+
+
+def test_teknik_menyertakan_persen_otot(data_seed):
+    catatan = catatan_untuk("form bench press gimana?")
+    assert "Perkiraan otot yang bekerja: dada 55%, trisep 25%, bahu depan 20%." in catatan
 
 
 def test_teknik_dibatasi_supaya_prompt_tidak_kepanjangan(monkeypatch, data_seed):

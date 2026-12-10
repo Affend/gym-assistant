@@ -11,12 +11,22 @@ Beban = Annotated[Decimal, Field(ge=0, le=1000, max_digits=6, decimal_places=2)]
 Durasi = Annotated[int, Field(ge=0, le=6 * 3600)]
 
 
+class OtotOut(BaseModel):
+    otot: str  # kunci, mis. "paha_depan" (label ada di frontend)
+    persen: int  # perkiraan kontribusi; total satu gerakan = 100
+
+
 class ExerciseOut(BaseModel):
     id: int
     nama: str
     kategori: str
     set: int
     rep: str
+    teknik: str | None = None
+    alat: str | None = None
+    otot: list[OtotOut] = []
+    # True = bagian program default (masuk jadwal & daily quest). False = variasi tambahan.
+    utama: bool = True
 
 
 class SesiIn(BaseModel):

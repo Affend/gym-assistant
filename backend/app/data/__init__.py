@@ -28,16 +28,38 @@ class GymData:
 _data: GymData | None = None
 
 
+def otot_list(otot: dict[str, int]) -> list[dict]:
+    """{"dada": 55, ...} → [{"otot": "dada", "persen": 55}, ...] (bentuk kolom exercises.otot)."""
+    return [{"otot": k, "persen": v} for k, v in otot.items()]
+
+
+def gerakan_utama(daftar: list[dict]) -> list[dict]:
+    """Hanya gerakan program default (jadwal & daily quest), tanpa variasi katalog."""
+    return [e for e in daftar if e.get("utama", True)]
+
+
 def _from_seed() -> GymData:
     from app.data import seed_data
 
+    def lengkapi(e: dict, utama: bool) -> dict:
+        alat, otot = seed_data.DETAIL.get(e["nama"], (None, None))
+        return {
+            **e,
+            "teknik": seed_data.TEKNIK.get(e["nama"]),
+            "alat": alat,
+            "otot": otot_list(otot) if otot else None,
+            "utama": utama,
+        }
+
+    exercises: dict[str, list[dict]] = {}
+    for sumber, utama in ((seed_data.EXERCISES, True), (seed_data.EXERCISES_TAMBAHAN, False)):
+        for kat, daftar in sumber.items():
+            exercises.setdefault(kat, []).extend(lengkapi(e, utama) for e in daftar)
+
     return GymData(
         foods=seed_data.FOODS,
-        # Bentuknya disamakan dengan hasil repository.py (kolom teknik ikut di tiap gerakan).
-        exercises={
-            kat: [{**e, "teknik": seed_data.TEKNIK.get(e["nama"])} for e in daftar]
-            for kat, daftar in seed_data.EXERCISES.items()
-        },
+        # Bentuknya disamakan dengan hasil repository.py (teknik, alat, otot, utama ikut di tiap gerakan).
+        exercises=exercises,
         programs=seed_data.PROGRAMS,
         faq=seed_data.FAQ_DATA,
         source="seed",

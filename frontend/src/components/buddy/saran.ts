@@ -5,6 +5,8 @@ export function halamanDari(path: string): HalamanBuddy | null {
   if (path.startsWith("/quest")) return "quest";
   if (path.startsWith("/latihan")) return "latihan";
   if (path.startsWith("/jadwal")) return "jadwal";
+  if (path.startsWith("/gerakan")) return "gerakan";
+  if (path.startsWith("/profil")) return "profil";
   if (path.startsWith("/awakening")) return "awakening";
   return null;
 }
@@ -38,6 +40,24 @@ export const KONTEKS: Record<HalamanBuddy, Konteks> = {
     sapa: "Ini jadwal mingguanmu. Mau aku jelasin kenapa disusun begini?",
     saran: ["Jelasin jadwal latihan mingguanku", "Ngapain aja pas rest day?", "Boleh tukar hari latihan nggak?"],
     colek: "Bingung sama jadwalnya? Aku jelasin 📅",
+  },
+  gerakan: {
+    sapa: "Lagi lihat-lihat gerakan? Tanya aku bedanya, otot yang kena, atau mana yang cocok buat kamu.",
+    saran: [
+      "Gerakan apa yang paling kena dada?",
+      "Bedanya Romanian Deadlift sama Deadlift biasa?",
+      "Variasi apa buat ganti Squat kalau lutut nggak enak?",
+    ],
+    colek: "Bingung pilih gerakan? Tanya aku 🏋️",
+  },
+  profil: {
+    sapa: "Ini profil & fokus latihanmu. Mau aku cek programmu masih cocok atau perlu ganti?",
+    saran: [
+      "Program aku sekarang cocok nggak sama tinggi & beratku?",
+      "Sudah ada perkembangan belum sejak mulai program?",
+      "Kapan waktu yang pas buat ganti dari cutting ke bulking?",
+    ],
+    colek: "Mau ganti fokus? Cek progresnya dulu bareng aku 📈",
   },
   awakening: {
     sapa: "Selamat datang! Aku bantu pilih program dan siapin tes awalmu.",

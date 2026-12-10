@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Salinan WebAssembly MediaPipe (scripts/siapkan-mediapipe.mjs), bukan kode kita.
+    "public/mediapipe/**",
   ]),
 ]);
 

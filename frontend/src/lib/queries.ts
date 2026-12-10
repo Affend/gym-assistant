@@ -13,7 +13,10 @@ import type {
   Jadwal,
   Profile,
   ProfileIn,
+  ProfileUbah,
+  ProgresProgram,
   Quest,
+  SaranProgram,
   Sesi,
   SesiRingkas,
   SetIn,
@@ -29,6 +32,8 @@ export const kunci = {
   // Semua data milik user di bawah ["me", ...] supaya bisa disegarkan sekaligus setelah dapat XP.
   status: ["me", "status"] as const,
   profil: ["me", "profile"] as const,
+  progres: ["me", "progres-program"] as const,
+  saranProgram: ["me", "saran-program"] as const,
   xp: ["me", "xp"] as const,
   jadwal: ["me", "jadwal"] as const,
   quest: ["quests"] as const,
@@ -120,11 +125,69 @@ export function useRiwayatSesi() {
 export function useSimpanProfil() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ProfileIn) => api<Profile>("/me/profile", { method: "PUT", body }),
+    mutationFn: (body: ProfileIn | ProfileUbah) => api<Profile>("/me/profile", { method: "PUT", body }),
     onSuccess: (profil) => {
       qc.setQueryData(kunci.profil, profil);
       qc.setQueryData<User | null>(kunci.me, (u) => (u ? { ...u, sudah_onboarding: true } : u));
+      void qc.invalidateQueries({ queryKey: kunci.progres });
+      void qc.invalidateQueries({ queryKey: kunci.saranProgram });
     },
+  });
+}
+
+// ---------------------------------------------------------------- profil & fokus latihan
+
+export function useProfil(enabled = true) {
+  return useQuery({
+    queryKey: kunci.profil,
+    queryFn: ({ signal }) => api<Profile>("/me/profile", { signal }),
+    enabled,
+  });
+}
+
+/** Perkembangan sejak program saat ini dimulai — dilihat dulu sebelum ganti fokus. */
+export function useProgresProgram(enabled = true) {
+  return useQuery({
+    queryKey: kunci.progres,
+    queryFn: ({ signal }) => api<ProgresProgram>("/me/progres-program", { signal }),
+    enabled,
+  });
+}
+
+/**
+ * Cocok tidaknya tiap program dengan IMT. `tubuh` null = pakai data profil.
+ * Lewat POST supaya tinggi & berat tidak masuk URL.
+ */
+export function useSaranProgram(tubuh: { tinggi_cm: number; berat_kg: number } | null, enabled = true) {
+  return useQuery({
+    queryKey: [...kunci.saranProgram, tubuh?.tinggi_cm ?? null, tubuh?.berat_kg ?? null],
+    queryFn: ({ signal }) => api<SaranProgram>("/me/saran-program", { body: tubuh ?? {}, signal }),
+    enabled,
+  });
+}
+
+function useSegarkanProfil() {
+  const qc = useQueryClient();
+  return (profil: Profile) => {
+    qc.setQueryData(kunci.profil, profil);
+    // Jadwal, target nutrisi, progres, dan saran program ikut berubah.
+    void qc.invalidateQueries({ queryKey: ["me"], predicate: (q) => q.queryKey[1] !== "profile" });
+  };
+}
+
+export function useGantiProgram() {
+  const segarkan = useSegarkanProfil();
+  return useMutation({
+    mutationFn: (program: string) => api<Profile>("/me/program", { method: "PUT", body: { program } }),
+    onSuccess: segarkan,
+  });
+}
+
+export function useCatatBerat() {
+  const segarkan = useSegarkanProfil();
+  return useMutation({
+    mutationFn: (berat_kg: number) => api<Profile>("/me/berat", { body: { berat_kg } }),
+    onSuccess: segarkan,
   });
 }
 

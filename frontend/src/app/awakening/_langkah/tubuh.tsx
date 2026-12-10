@@ -6,7 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { Field } from "@/components/system/field";
-import { TeksSistem } from "@/components/system/panel";
+import { PesanGalat, TeksSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -62,9 +62,12 @@ export type DataTubuh = z.infer<typeof skema>;
 export function LangkahTubuh({
   awal,
   onLanjut,
+  ubah,
 }: {
   awal: DataTubuh | null;
   onLanjut: (data: DataTubuh) => void;
+  /** Dipakai di halaman Profil: tanpa teks Sistem & kolom berat (berat dicatat lewat "Catat berat"). */
+  ubah?: { menyimpan: boolean; galat?: string; onBatal: () => void };
 }) {
   const form = useForm<DataTubuh>({
     resolver: zodResolver(skema),
@@ -74,12 +77,14 @@ export function LangkahTubuh({
 
   return (
     <form onSubmit={form.handleSubmit(onLanjut)} className="space-y-5" noValidate>
-      <TeksSistem
-        baris={[
-          "Memindai tubuh...",
-          "Data ini dipakai untuk menghitung kebutuhan kalori dan protein harianmu.",
-        ]}
-      />
+      {!ubah && (
+        <TeksSistem
+          baris={[
+            "Memindai tubuh...",
+            "Data ini dipakai untuk menghitung kebutuhan kalori dan protein harianmu.",
+          ]}
+        />
+      )}
 
       <Field id="jenis_kelamin" label="Jenis kelamin" error={errors.jenis_kelamin?.message}>
         <Controller
@@ -118,7 +123,7 @@ export function LangkahTubuh({
         />
       </Field>
 
-      <div className="grid grid-cols-2 gap-3">
+      <div className={cn("grid gap-3", !ubah && "grid-cols-2")}>
         <Field id="tinggi_cm" label="Tinggi (cm)" error={errors.tinggi_cm?.message}>
           <Input
             id="tinggi_cm"
@@ -130,7 +135,7 @@ export function LangkahTubuh({
             {...form.register("tinggi_cm", { valueAsNumber: true })}
           />
         </Field>
-        <Field id="berat_kg" label="Berat (kg)" error={errors.berat_kg?.message}>
+        <Field id="berat_kg" label="Berat (kg)" error={errors.berat_kg?.message} className={cn(ubah && "hidden")}>
           <Input
             id="berat_kg"
             type="number"
@@ -164,9 +169,23 @@ export function LangkahTubuh({
         />
       </Field>
 
-      <Button type="submit" className="h-10 w-full font-semibold">
-        Lanjut
-      </Button>
+      {ubah ? (
+        <>
+          <PesanGalat>{ubah.galat}</PesanGalat>
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <Button type="button" variant="ghost" className="h-10" disabled={ubah.menyimpan} onClick={ubah.onBatal}>
+              Batal
+            </Button>
+            <Button type="submit" className="h-10 font-semibold" disabled={ubah.menyimpan}>
+              {ubah.menyimpan ? "Menyimpan..." : "Simpan perubahan"}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button type="submit" className="h-10 w-full font-semibold">
+          Lanjut
+        </Button>
+      )}
     </form>
   );
 }

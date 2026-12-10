@@ -125,7 +125,11 @@ HALAMAN = {
     "quest": "Quest Board: daily quest, quest penalti, dan Ujian Rank.",
     "latihan": "halaman Latihan, tempat dia mencatat set latihannya (rep, beban, atau durasi).",
     "jadwal": "jadwal latihan mingguannya (Senin–Minggu) sesuai program.",
-    "awakening": "kalibrasi awal (Awakening): isi data tubuh, pilih program, lalu tes push-up dan plank.",
+    "gerakan": "Katalog Gerakan: daftar gerakan gym beserta alat, otot yang bekerja (perkiraan persen), dan tekniknya.",
+    "profil": "halaman Profil: data tubuh, IMT, catatan berat, fokus latihan (program) beserta perkembangannya, "
+              "dan tempat mengganti fokus.",
+    "awakening": "kalibrasi awal (Awakening): isi data tubuh, pilih program, lalu tes push-up dan plank "
+                 "yang dihitung pakai kamera.",
 }
 
 

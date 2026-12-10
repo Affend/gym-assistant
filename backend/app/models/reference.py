@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, Integer, Numeric, String, Text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import Boolean, ForeignKey, Index, Integer, Numeric, String, Text, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -34,6 +34,12 @@ class Exercise(Base):
     rep: Mapped[str] = mapped_column(String(30))
     # Cara melakukan gerakan dengan benar — bahan jawaban Buddy soal form.
     teknik: Mapped[str | None] = mapped_column(Text)
+    # Alat utama (barbell, dumbbell, mesin, kabel, ...) — kunci ilustrasi di frontend.
+    alat: Mapped[str | None] = mapped_column(String(20))
+    # Perkiraan kontribusi otot: [{"otot": "dada", "persen": 55}, ...], jumlah 100, terbesar dulu.
+    otot: Mapped[list | None] = mapped_column(JSONB)
+    # True = bagian program default (jadwal & daily quest). False = variasi tambahan di katalog.
+    utama: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
 
 
 class Program(Base):

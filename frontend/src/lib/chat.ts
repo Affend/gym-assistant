@@ -4,7 +4,7 @@
  */
 import { ApiError, pesanDari } from "@/lib/api";
 
-export type HalamanBuddy = "status" | "quest" | "latihan" | "jadwal" | "awakening";
+export type HalamanBuddy = "status" | "quest" | "latihan" | "jadwal" | "gerakan" | "profil" | "awakening";
 
 export type Percakapan = { id: string; judul: string | null; updated_at: string };
 export type PesanTersimpan = { id: number; role: "user" | "assistant"; isi: string; created_at: string };

@@ -7,7 +7,7 @@ from pydantic import BaseModel, StringConstraints
 Pesan = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
-Halaman = Literal["status", "quest", "latihan", "jadwal", "awakening"]
+Halaman = Literal["status", "quest", "latihan", "jadwal", "gerakan", "profil", "awakening"]
 
 
 class ChatIn(BaseModel):

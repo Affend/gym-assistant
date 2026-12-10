@@ -1,0 +1,80 @@
+/**
+ * Label katalog gerakan. Kuncinya sama dengan backend (seed_data.OTOT_LABEL / ALAT_LABEL);
+ * kunci yang tidak dikenal tetap tampil apa adanya.
+ */
+import type { Gerakan } from "@/lib/types";
+
+export const OTOT_LABEL: Record<string, string> = {
+  dada: "Dada",
+  bahu_depan: "Bahu depan",
+  bahu_samping: "Bahu samping",
+  bahu_belakang: "Bahu belakang",
+  trapezius: "Trapezius",
+  lats: "Punggung lebar (lats)",
+  punggung_tengah: "Punggung tengah",
+  punggung_bawah: "Punggung bawah",
+  bisep: "Bisep",
+  trisep: "Trisep",
+  lengan_bawah: "Lengan bawah",
+  perut: "Perut",
+  perut_samping: "Perut samping",
+  bokong: "Bokong",
+  paha_depan: "Paha depan",
+  paha_belakang: "Paha belakang",
+  betis: "Betis",
+};
+
+export const ALAT_LABEL: Record<string, string> = {
+  barbell: "Barbel",
+  dumbbell: "Dumbbell",
+  kettlebell: "Kettlebell",
+  mesin: "Mesin",
+  kabel: "Cable",
+  palang: "Palang",
+  badan: "Berat badan",
+  matras: "Matras",
+  bangku: "Bangku",
+  treadmill: "Treadmill",
+  sepeda: "Sepeda statis",
+  tali: "Tali skipping",
+  dayung: "Mesin dayung",
+};
+
+export const labelOtot = (k: string) => OTOT_LABEL[k] ?? k;
+export const labelAlat = (k: string | null) => (k ? (ALAT_LABEL[k] ?? k) : "—");
+
+/** Otot dengan persen terbesar (penggerak utama). */
+export const ototUtama = (g: Gerakan) => g.otot[0]?.otot ?? null;
+
+const kapital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Teks teknik dari backend → bagian-bagian untuk ditampilkan.
+ * Formatnya: kalimat inti, lalu langkah-langkah, lalu "Kesalahan umum: a, b, c."
+ */
+export function pecahTeknik(teks: string) {
+  const [isi, salah = ""] = teks.split(/Kesalahan umum:\s*/);
+  const [inti = "", ...langkah] = isi
+    .trim()
+    .split(/(?<=\.)\s+(?=[A-Z])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const kesalahan = salah
+    .trim()
+    .replace(/\.$/, "")
+    .split(/,\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(kapital);
+  return { inti, langkah, kesalahan };
+}
+
+/** Cocokkan teks pencarian dengan nama, kategori, alat, dan otot gerakan. */
+export function cocokCari(g: Gerakan, cari: string): boolean {
+  const q = cari.trim().toLowerCase();
+  if (!q) return true;
+  const teks = [g.nama, g.kategori, labelAlat(g.alat), ...g.otot.map((o) => labelOtot(o.otot))]
+    .join(" ")
+    .toLowerCase();
+  return q.split(/\s+/).every((kata) => teks.includes(kata));
+}

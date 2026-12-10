@@ -39,11 +39,12 @@ def load_from_database(engine: Engine) -> GymData:
 
             exercises: dict[str, list[dict]] = {}
             for r in conn.execute(text(
-                "SELECT kategori, nama, jml_set, rep, teknik FROM exercises ORDER BY id"
+                "SELECT kategori, nama, jml_set, rep, teknik, alat, otot, utama FROM exercises ORDER BY id"
             )):
-                exercises.setdefault(r.kategori, []).append(
-                    {"nama": r.nama, "set": r.jml_set, "rep": r.rep, "teknik": r.teknik}
-                )
+                exercises.setdefault(r.kategori, []).append({
+                    "nama": r.nama, "set": r.jml_set, "rep": r.rep, "teknik": r.teknik,
+                    "alat": r.alat, "otot": r.otot, "utama": r.utama,
+                })
 
             programs = {
                 r.key_name: {
@@ -74,7 +75,8 @@ def load_from_database(engine: Engine) -> GymData:
             ]
     except ProgrammingError as e:
         raise DataLoadError(
-            "Tabel data gym belum ada di database. Jalankan dulu dari folder backend:\n"
+            "Tabel atau kolom data gym belum lengkap di database (belum di-setup, atau ada migrasi baru "
+            "yang belum dijalankan). Jalankan dulu dari folder backend:\n"
             "    python -m scripts.init_db\n"
             f"(detail: {e.orig})"
         ) from e

@@ -173,6 +173,7 @@ export default function AwakeningPage() {
         {aktif === "program" && (
           <LangkahProgram
             awal={program}
+            tubuh={tubuh && { tinggi_cm: tubuh.tinggi_cm, berat_kg: tubuh.berat_kg }}
             menyimpan={simpan.isPending}
             galat={simpan.error?.message}
             onKembali={() => pindah("tubuh")}

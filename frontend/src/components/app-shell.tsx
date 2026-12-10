@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { CalendarDays, Dumbbell, Flame, LayoutDashboard, LogOut, ScrollText } from "lucide-react";
+import { BookOpen, CalendarDays, Dumbbell, Flame, LayoutDashboard, LogOut, ScrollText } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -15,6 +15,7 @@ const MENU = [
   { href: "/", label: "Status", ikon: LayoutDashboard },
   { href: "/quest", label: "Quest", ikon: ScrollText },
   { href: "/latihan", label: "Latihan", ikon: Dumbbell },
+  { href: "/gerakan", label: "Gerakan", ikon: BookOpen },
   { href: "/jadwal", label: "Jadwal", ikon: CalendarDays },
 ] as const;
 
@@ -35,16 +36,21 @@ function TitikQuest({ className }: { className?: string }) {
   );
 }
 
-/** Chip kecil di pojok kanan atas: inisial, level, rank, dan streak. */
+/** Chip kecil di pojok kanan atas: inisial, level, rank, dan streak. Diklik → halaman Profil. */
 function ChipUser() {
   const me = useMe().data;
   const status = useStatus(useSiap()).data;
+  const aktif = usePathname() === "/profil";
   if (!me) return null;
   return (
     <Link
-      href="/"
-      className="flex items-center gap-2 rounded-full border border-border bg-card/60 py-1 pr-3 pl-1 transition-colors hover:border-neon/40"
-      aria-label={status ? `${me.nama}, Level ${status.level}, Rank ${status.rank}` : me.nama}
+      href="/profil"
+      aria-current={aktif ? "page" : undefined}
+      className={cn(
+        "flex items-center gap-2 rounded-full border bg-card/60 py-1 pr-3 pl-1 transition-colors hover:border-neon/40",
+        aktif ? "border-neon/60 shadow-[0_0_14px_-4px_var(--neon)]" : "border-border",
+      )}
+      aria-label={`Profil ${me.nama}${status ? `, Level ${status.level}, Rank ${status.rank}` : ""}`}
     >
       <span className="grid size-7 place-items-center rounded-full bg-linear-to-br from-neon to-violet text-xs font-bold text-primary-foreground">
         {me.nama.charAt(0).toUpperCase()}
@@ -124,7 +130,7 @@ export function NavBawah() {
       aria-label="Menu utama"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {MENU.map((m) => {
           const aktif = path === m.href;
           const Ikon = m.ikon;
@@ -145,7 +151,7 @@ export function NavBawah() {
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 )}
-                <span className={cn("grid h-7 w-12 place-items-center rounded-full transition-colors", aktif && "bg-neon/12")}>
+                <span className={cn("grid h-7 w-11 place-items-center rounded-full transition-colors", aktif && "bg-neon/12")}>
                   <Ikon className={cn("size-5", aktif && "drop-shadow-[0_0_6px_var(--neon)]")} />
                 </span>
                 {m.label}

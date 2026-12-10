@@ -20,6 +20,9 @@
 # production
 /build
 
+# file MediaPipe (disalin/diunduh otomatis oleh scripts/siapkan-mediapipe.mjs)
+/public/mediapipe/
+
 # misc
 .DS_Store
 *.pem

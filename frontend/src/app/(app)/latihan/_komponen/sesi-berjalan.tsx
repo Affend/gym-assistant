@@ -1,10 +1,11 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, MessageCircleQuestion, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, Check, MessageCircleQuestion, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { didukungKamera, KoreksiForm } from "@/components/kamera";
 import { Field } from "@/components/system/field";
 import { PesanGalat, SystemPanel } from "@/components/system/panel";
 import { TombolYakin } from "@/components/system/tombol-yakin";
@@ -92,6 +93,7 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
   const [rep, setRep] = useState("");
   const [beban, setBeban] = useState("");
   const [durasi, setDurasi] = useState("");
+  const [kamera, setKamera] = useState(false);
 
   // Gerakan split sesi ini didahulukan di daftar.
   const kategori = [...new Set(gerakan.map((g) => g.kategori))].sort((a, b) =>
@@ -158,15 +160,38 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
           </SelectContent>
         </Select>
         {g && (
-          <button
-            type="button"
-            className="flex items-center gap-1.5 text-xs text-violet transition-colors hover:text-neon"
-            onClick={() => buddy.tanya(`Gimana form ${g.nama} yang benar? Kasih poin pentingnya.`)}
-          >
-            <MessageCircleQuestion className="size-3.5" /> Tanya Buddy cara {g.nama} yang benar
-          </button>
+          <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {didukungKamera(g.nama) && (
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-xs text-neon transition-colors hover:text-foreground"
+                onClick={() => setKamera(true)}
+              >
+                <Camera className="size-3.5" /> Cek form & hitung {cara === "rep" ? "rep" : "waktu"} pakai kamera
+              </button>
+            )}
+            <button
+              type="button"
+              className="flex items-center gap-1.5 text-xs text-violet transition-colors hover:text-neon"
+              onClick={() => buddy.tanya(`Gimana form ${g.nama} yang benar? Kasih poin pentingnya.`)}
+            >
+              <MessageCircleQuestion className="size-3.5" /> Tanya Buddy cara {g.nama} yang benar
+            </button>
+          </div>
         )}
       </Field>
+      {kamera && g && (
+        <KoreksiForm
+          nama={g.nama}
+          onTutup={() => setKamera(false)}
+          onPakai={(hasil) => {
+            if ("rep" in hasil) setRep(String(hasil.rep));
+            else setDurasi(String(hasil.detik));
+            setKamera(false);
+            toast.success("Hasil kamera dimasukkan ke form — cek lalu tekan Catat set.");
+          }}
+        />
+      )}
 
       {cara === "rep" ? (
         <div className="grid grid-cols-2 gap-3">

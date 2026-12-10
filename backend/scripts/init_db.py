@@ -12,12 +12,14 @@ Aman dijalankan berulang kali:
 =========================================================================
 """
 
+import json
+
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 
 from app.config import BACKEND_DIR
-from app.data import seed_data
+from app.data import otot_list, seed_data
 from app.db import DatabaseNotConfigured, get_engine
 
 
@@ -38,32 +40,47 @@ def seed(conn) -> dict[str, int]:
         [{"key_name": k, **v} for k, v in seed_data.FOODS.items() if k not in ada],
     )
 
+    semua_gerakan = [
+        (kat, e, utama)
+        for sumber, utama in ((seed_data.EXERCISES, True), (seed_data.EXERCISES_TAMBAHAN, False))
+        for kat, daftar in sumber.items()
+        for e in daftar
+    ]
     ada = {(r.kategori, r.nama) for r in conn.execute(text("SELECT kategori, nama FROM exercises"))}
     hasil["exercises"] = _insert_missing(
         conn,
-        "INSERT INTO exercises (kategori, nama, jml_set, rep) VALUES (:kategori, :nama, :jml_set, :rep)",
+        "INSERT INTO exercises (kategori, nama, jml_set, rep, utama) VALUES (:kategori, :nama, :jml_set, :rep, :utama)",
         [
-            {"kategori": kat, "nama": e["nama"], "jml_set": e["set"], "rep": e["rep"]}
-            for kat, daftar in seed_data.EXERCISES.items()
-            for e in daftar
+            {"kategori": kat, "nama": e["nama"], "jml_set": e["set"], "rep": e["rep"], "utama": utama}
+            for kat, e, utama in semua_gerakan
             if (kat, e["nama"]) not in ada
         ],
     )
 
-    # Teknik hanya diisi kalau masih kosong — teks yang sudah diedit di database tidak ditimpa.
-    kosong = {(r.kategori, r.nama) for r in conn.execute(text("SELECT kategori, nama FROM exercises WHERE teknik IS NULL"))}
-    isi = [
-        {"kategori": kat, "nama": e["nama"], "teknik": seed_data.TEKNIK[e["nama"]]}
-        for kat, daftar in seed_data.EXERCISES.items()
-        for e in daftar
-        if (kat, e["nama"]) in kosong and e["nama"] in seed_data.TEKNIK
-    ]
-    if isi:
-        conn.execute(
-            text("UPDATE exercises SET teknik = :teknik WHERE kategori = :kategori AND nama = :nama AND teknik IS NULL"),
-            isi,
-        )
-    hasil["teknik gerakan"] = len(isi)
+    # Teknik, alat, dan otot hanya diisi kalau masih kosong — yang sudah diedit di database tidak ditimpa.
+    kolom = {
+        "teknik": lambda nama: seed_data.TEKNIK.get(nama),
+        "alat": lambda nama: seed_data.DETAIL[nama][0] if nama in seed_data.DETAIL else None,
+        "otot": lambda nama: json.dumps(otot_list(seed_data.DETAIL[nama][1])) if nama in seed_data.DETAIL else None,
+    }
+    for nama_kolom, nilai_untuk in kolom.items():
+        kosong = {
+            (r.kategori, r.nama)
+            for r in conn.execute(text(f"SELECT kategori, nama FROM exercises WHERE {nama_kolom} IS NULL"))
+        }
+        isi = [
+            {"kategori": kat, "nama": e["nama"], "nilai": nilai_untuk(e["nama"])}
+            for kat, e, _ in semua_gerakan
+            if (kat, e["nama"]) in kosong and nilai_untuk(e["nama"]) is not None
+        ]
+        if isi:
+            nilai = "CAST(:nilai AS jsonb)" if nama_kolom == "otot" else ":nilai"
+            conn.execute(
+                text(f"UPDATE exercises SET {nama_kolom} = {nilai} "
+                     f"WHERE kategori = :kategori AND nama = :nama AND {nama_kolom} IS NULL"),
+                isi,
+            )
+        hasil[f"{nama_kolom} gerakan"] = len(isi)
 
     ada = set(conn.execute(text("SELECT key_name FROM programs")).scalars())
     hasil["programs"] = _insert_missing(

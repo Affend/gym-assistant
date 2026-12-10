@@ -27,10 +27,14 @@ backend/             FastAPI
   chatbot.py           chatbot di terminal
 frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/app/             halaman: login, register, awakening (onboarding)
-  src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, jadwal
+  src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, gerakan (katalog), jadwal
   src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank, notifikasi XP)
   src/components/buddy/ AI Buddy: tombol & jendela chat, saran per halaman, avatar
+  src/components/gerakan/ ilustrasi alat (SVG) & peta otot tubuh depan/belakang
+  src/components/kamera/  layar koreksi form pakai kamera (MediaPipe, dimuat saat dibuka)
   src/lib/             klien API, hook data (TanStack Query), tipe data, stream chat (chat.ts)
+  src/lib/pose/        aturan koreksi form: sudut sendi, hitung rep, pesan koreksi (tanpa DOM)
+  scripts/siapkan-mediapipe.mjs  salin WebAssembly + unduh model pose (otomatis sebelum dev/build)
   src/proxy.ts         arahkan ke /login kalau belum login
 ```
 
@@ -90,6 +94,11 @@ Dari folder `frontend`:
 ```powershell
 npm install
 ```
+`npm run dev` / `npm run build` otomatis menjalankan `scripts/siapkan-mediapipe.mjs`: menyalin file
+WebAssembly MediaPipe ke `public/mediapipe/` dan (sekali saja) mengunduh model pose
+`pose_landmarker_lite.task` (±5,8 MB) dari Google. Folder itu tidak di-commit. Kalau unduhan gagal,
+aplikasi tetap jalan — hanya fitur kamera yang menampilkan pesan error.
+
 Frontend memanggil backend lewat `/api/*` (diteruskan ke `http://127.0.0.1:8000`), jadi cookie login
 langsung jalan tanpa setting CORS. Kalau backend di alamat lain, salin `frontend/.env.example` menjadi
 `frontend/.env.local` lalu ubah `BACKEND_URL`.
@@ -112,13 +121,49 @@ npm run dev
 > dengan `uvicorn app.main:app --reload --port 8001`, isi `frontend/.env.local` dengan
 > `BACKEND_URL=http://127.0.0.1:8001`, lalu frontend dengan `npm run dev -- -p 3001` dan buka http://localhost:3001.
 
-Buka http://localhost:3000 → **Daftar** → kalibrasi awal (**Awakening**): data tubuh, pilih program,
-lihat target kalori/protein, lalu tes push-up maksimal & plank (ada stopwatch; boleh dilewati) →
-Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
+**Pintasan dari folder utama** (`package.json` di root, memakai port 8001/3001 seperti di atas — tetap
+butuh `frontend/.env.local` berisi `BACKEND_URL=http://127.0.0.1:8001`):
+
+```powershell
+npm run backend   # backend di port 8001 (pakai backend\.venv, tidak perlu activate)
+npm run dev       # frontend di http://localhost:3001 (terminal kedua)
+```
+
+`npm run build`, `npm run start`, dan `npm run lint` juga bisa dari folder utama.
+Muncul `npm error Missing script: "dev"`? Berarti terminal ada di folder lain — `cd` ke folder utama proyek dulu.
+
+Buka http://localhost:3000 → **Daftar** → kalibrasi awal (**Awakening**): data tubuh, pilih program
+(Sistem menandai program yang cocok dengan tinggi & berat — mis. tinggi 180 cm berat 60 kg yang memilih
+Cutting diberi peringatan dan disarankan Bulking), lihat target kalori/protein, lalu tes push-up
+maksimal & plank **pakai kamera** (rep dan detik dihitung otomatis; plank dicatat tahanan terlama tanpa
+putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
 - **Status** — Status Window (level, XP, rank, atribut, streak), quest hari ini, log XP
 - **Quest** — Quest Board: daily, penalti, Ujian Rank; lapor tugas pemulihan di rest day
 - **Latihan** — mulai sesi sesuai jadwal, catat set (rep × beban atau durasi), riwayat sesi
+- **Gerakan** — katalog 52 gerakan: ilustrasi alat, peta otot + perkiraan persen tiap otot, teknik,
+  kesalahan umum, dan tombol cek form pakai kamera
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
+- **Profil** (klik avatar di kanan atas) — fokus latihan & target harian, IMT dan berat normal untuk
+  tinggimu, catat berat, ubah data tubuh, dan **ganti fokus latihan**. Sebelum ganti, Sistem menunjukkan
+  perkembangan program sekarang (berat sejak mulai, latihan per minggu, daily quest): kalau baru <14 hari
+  atau berat sedang bergerak sesuai arah program, disarankan lanjut dulu
+
+**Kecocokan program** memakai IMT (kategori Kemenkes): <17 kurus berat, <18,5 kurus, 18,5–25 normal,
+25–27 gemuk, >27 obesitas. IMT <20 dianggap "ramping" — program defisit (Cutting, Diet Ekstrem,
+Body Contest) tidak disarankan; IMT tinggi sebaliknya. Perkembangan dinilai dari timbangan pertama
+sejak program dimulai (`user_profiles.program_mulai`): berubah ≥0,5 kg searah program = berkembang.
+
+**Cek form pakai kamera** (16 gerakan: Squat, Goblet Squat, Lunges, Push Up, Plank, Side Plank,
+Deadlift, Romanian Deadlift, Hip Thrust, Barbell/Hammer Curl, Overhead/Dumbbell Shoulder Press,
+Lateral Raise, Front Raise, Overhead Tricep Extension) — dari katalog atau form catat set di Latihan.
+MediaPipe Pose mendeteksi 33 titik tubuh langsung di browser (video tidak dikirim ke server), lalu
+aturan di `src/lib/pose/aturan.ts` menghitung rep dari sudut sendi dan memberi koreksi (mis. "Turun
+lebih dalam", "Dada lebih tegak", "Pinggul turun"), bisa dibacakan suara. Gerakan tahan (plank)
+dan push-up hanya dihitung kalau badan terangkat dari lantai — ditopang siku/telapak tangan dan lutut
+lurus; rebahan di lantai atau bertumpu di lutut tidak dihitung. Hasilnya bisa langsung dipakai mengisi
+form catat set. Untuk plank/push-up taruh kamera rendah, dekat lantai.
+Kamera butuh `localhost` atau HTTPS. Ini panduan, bukan pengganti pelatih — deteksi bisa meleset
+kalau cahaya redup atau badan tertutup alat.
 
 Setiap XP yang didapat muncul sebagai notifikasi; naik level/rank tampil layar penuh.
 
@@ -135,9 +180,14 @@ Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
    lalu `POST /me/awakening` — tes awal `{"pushup_maks": 20, "plank_detik": 60}` → stat awal (sekali saja)
 3. `GET /me/status` — Status Window: level, XP, rank, stat, streak
 4. `GET /me/profile` — profil + TDEE dan target kalori/protein harian;
-   `GET /me/jadwal` — jadwal minggu ini (gerakan per hari, set sesuai rank, aktivitas & status quest)
+   `GET /me/jadwal` — jadwal minggu ini (gerakan per hari, set sesuai rank, aktivitas & status quest);
+   `POST /me/saran-program` — IMT + kecocokan tiap program (body kosong = pakai data profil, atau
+   `{"tinggi_cm": 180, "berat_kg": 60}` saat onboarding); `GET /me/progres-program` — perkembangan
+   program sekarang; `PUT /me/program` `{"program": "bulking"}` — ganti fokus (perkembangan mulai dari 0);
+   `POST /me/berat` `{"berat_kg": 61.2}` — catat timbangan hari ini
 5. `GET /quests/today` — Daily Quest hari ini (dibuat AI saat pertama dibuka, ±2 detik)
-6. `GET /exercises` — daftar gerakan beserta `id`-nya
+6. `GET /exercises` — katalog gerakan: `id`, teknik, `alat`, `otot` (perkiraan persen, total 100), dan
+   `utama` (true = gerakan program default; false = variasi yang tidak masuk jadwal/quest)
 7. `POST /workouts` — mulai sesi latihan → `POST /workouts/{id}/sets` tiap set → `POST /workouts/{id}/selesai`
 8. `GET /quests` — Quest Board (daily, penalti, Ujian Rank); `GET /me/xp` — riwayat XP
 9. `POST /chat/stream` — ngobrol dengan AI Buddy (lihat di bawah)
@@ -146,7 +196,7 @@ Coba alur user di halaman `/docs` (cookie login tersimpan otomatis di browser):
 ### Chat AI Buddy
 `POST /chat/stream` dengan body `{"pesan": "...", "conversation_id": null, "halaman": "latihan"}`
 (isi `conversation_id` untuk melanjutkan percakapan; `halaman` opsional: `status`, `quest`, `latihan`,
-`jadwal`, atau `awakening` — supaya jawaban nyambung dengan halaman yang dibuka; dari halaman `jadwal`
+`jadwal`, `gerakan`, `profil`, atau `awakening` — supaya jawaban nyambung dengan halaman yang dibuka; dari halaman `jadwal`
 Buddy juga diberi jadwal seminggu). Jawaban dikirim bertahap sebagai Server-Sent Events:
 
 ```
@@ -162,8 +212,9 @@ latihan 7 hari terakhir), fakta yang paling nyambung dengan pertanyaan, dan cont
 Riwayat 10 pesan terakhir ikut dikirim (`CHAT_HISTORY_LIMIT`).
 
 Pertanyaan soal form gerakan ("gimana form bench press?", "cara push-up yang bener") dijawab dari
-kolom `exercises.teknik`: posisi, gerakan, napas, dan kesalahan umum tiap gerakan. Teks ini bisa diedit
-di Table Editor Supabase; `init_db` hanya mengisi baris yang masih kosong, jadi editanmu tidak ditimpa.
+kolom `exercises.teknik`: posisi, gerakan, napas, dan kesalahan umum tiap gerakan — plus perkiraan
+persen otot yang bekerja (kolom `exercises.otot`). Teks/angka ini bisa diedit di Table Editor Supabase;
+`init_db` hanya mengisi kolom yang masih kosong, jadi editanmu tidak ditimpa.
 
 ### Daily Quest
 AI memilih 2–4 gerakan dari split latihan hari ini dalam format JSON yang dikunci schema. Backend

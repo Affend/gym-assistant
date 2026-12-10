@@ -28,7 +28,10 @@ def test_seed_lengkap_dan_idempotent(database, capsys):
             t: conn.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()
             for t in ("foods", "exercises", "programs", "program_aliases", "faq_data")
         }
-    assert jumlah == {"foods": 39, "exercises": 28, "programs": 5, "program_aliases": 29, "faq_data": 13}
+    assert jumlah == {"foods": 39, "exercises": 52, "programs": 5, "program_aliases": 29, "faq_data": 13}
+    with database.connect() as conn:
+        utama = dict(conn.execute(text("SELECT utama, count(*) FROM exercises GROUP BY utama")).all())
+    assert utama == {True: 28, False: 24}
 
     assert init_db.main() == 0
     assert "tidak ada yang ditambahkan" in capsys.readouterr().out
@@ -51,6 +54,33 @@ def test_teknik_gerakan_terisi_dan_editan_tidak_ditimpa(database):
 
     data = load_from_database(database)
     assert data.exercises["dada"][0]["teknik"] == seed_data.TEKNIK["Bench Press"]
+
+
+def test_alat_dan_otot_terisi_dan_editan_tidak_ditimpa(database):
+    with database.begin() as conn:
+        for kolom in ("alat", "otot"):
+            assert conn.execute(text(f"SELECT count(*) FROM exercises WHERE {kolom} IS NULL")).scalar_one() == 0
+        conn.execute(text("""UPDATE exercises SET otot = '[{"otot": "dada", "persen": 100}]' WHERE nama = 'Squat'"""))
+        conn.execute(text("UPDATE exercises SET alat = NULL, otot = NULL WHERE nama = 'Hip Thrust'"))
+    try:
+        with database.begin() as conn:
+            hasil = init_db.seed(conn)
+        assert hasil["alat gerakan"] == 1 and hasil["otot gerakan"] == 1
+        with database.connect() as conn:
+            baris = {r.nama: r for r in conn.execute(
+                text("SELECT nama, alat, otot FROM exercises WHERE nama IN ('Squat', 'Hip Thrust')"))}
+        assert baris["Squat"].otot == [{"otot": "dada", "persen": 100}]   # editan admin tetap
+        assert baris["Hip Thrust"].alat == seed_data.DETAIL["Hip Thrust"][0]
+        assert baris["Hip Thrust"].otot[0] == {"otot": "bokong", "persen": seed_data.DETAIL["Hip Thrust"][1]["bokong"]}
+    finally:
+        with database.begin() as conn:
+            conn.execute(text("UPDATE exercises SET otot = NULL WHERE nama = 'Squat'"))
+            init_db.seed(conn)
+
+    data = load_from_database(database)
+    bench = data.exercises["dada"][0]
+    assert (bench["alat"], bench["utama"], bench["otot"][0]) == ("barbell", True, {"otot": "dada", "persen": 55})
+    assert not next(e for e in data.exercises["kaki"] if e["nama"] == "Goblet Squat")["utama"]
 
 
 def test_endpoint_data_gym(client):

@@ -6,7 +6,7 @@ Semua data diambil dari get_data() (database, atau seed kalau offline).
 import random
 import re
 
-from app.data import get_data
+from app.data import gerakan_utama, get_data
 
 HARI_LIST = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
 
@@ -53,21 +53,32 @@ def cari_faq(query: str, top_n: int = 3) -> list:
 
 
 def _pola_gerakan(nama: str) -> re.Pattern:
-    """"Push Up" → cocok dengan "push up", "push-up", "pushup", "push ups"; "Lunges" → juga "lunge"."""
-    kata = [re.escape(k.removesuffix("s")) + "s?" for k in nama.lower().split()]
-    return re.compile(r"\b" + r"[\s-]*".join(kata) + r"\b")
+    """"Push Up" → cocok dengan "push up", "push-up", "pushup", "push ups"; "Lunges" → juga "lunge".
+    Kata "machine" di akhir boleh tidak disebut ("chest press" = Chest Press Machine)."""
+    kata = nama.lower().split()
+    akhir = ""
+    if len(kata) > 1 and kata[-1] == "machine":
+        kata, akhir = kata[:-1], r"(?:[\s-]*machines?)?"
+    pola = r"[\s-]*".join(re.escape(k.removesuffix("s")) + "s?" for k in kata)
+    return re.compile(r"\b" + pola + akhir + r"\b")
 
 
 def cari_gerakan(query: str, top_n: int = 2) -> list[tuple[str, dict]]:
     """Gerakan yang namanya disebut di pertanyaan → [(kategori, gerakan)], nama terpanjang dulu
-    supaya "incline dumbbell press" tidak kalah dari gerakan lain yang lebih umum."""
+    supaya "incline dumbbell press" tidak kalah dari gerakan lain yang lebih umum.
+    Nama yang cuma bagian dari nama lain yang disebut ("squat" di "goblet squat") dibuang."""
     q = query.lower()
-    hasil = [
-        (kat, e)
-        for kat, daftar in get_data().exercises.items()
-        for e in daftar
-        if _pola_gerakan(e["nama"]).search(q)
-    ]
+    cocok = []  # (kategori, gerakan, [posisi tiap kali namanya disebut])
+    for kat, daftar in get_data().exercises.items():
+        for e in daftar:
+            if posisi := [m.span() for m in _pola_gerakan(e["nama"]).finditer(q)]:
+                cocok.append((kat, e, posisi))
+    semua_posisi = [p for _, _, posisi in cocok for p in posisi]
+
+    def berdiri_sendiri(awal: int, akhir: int) -> bool:
+        return not any(a <= awal and akhir <= b and (b - a) > (akhir - awal) for a, b in semua_posisi)
+
+    hasil = [(kat, e) for kat, e, posisi in cocok if any(berdiri_sendiri(*p) for p in posisi)]
     hasil.sort(key=lambda x: len(x[1]["nama"]), reverse=True)
     return hasil[:top_n]
 
@@ -135,7 +146,7 @@ def generate_weekly_schedule(program, berat_badan_kg, tinggi_cm=170, usia=22,
     for idx, hari in enumerate(HARI_LIST):
         grup = p["split_latihan"][idx]
         jadwal[hari] = {
-            "latihan": {"jenis": grup or "Rest Day", "detail": data.exercises.get(grup, [])},
+            "latihan": {"jenis": grup or "Rest Day", "detail": gerakan_utama(data.exercises.get(grup, []))},
             "menu_makan": _generate_menu_harian(target_kalori, target_protein, p["meals_per_day"]),
             "target_kalori_harian": target_kalori,
             "target_protein_harian_g": target_protein,

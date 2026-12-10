@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app import clock
 from app.constants import AKTIVITAS
-from app.data import get_data
+from app.data import gerakan_utama, get_data
 from app.models import BodyMeasurement, User, UserQuest, WorkoutSession, WorkoutSet
 from app.schemas.profile import hitung_usia
 from app.services.gym import HARI_LIST, hitung_tdee
@@ -106,7 +106,8 @@ def _rencana_hari_ini(db: Session, user: User, r: Ringkasan) -> str:
         teks = f"Hari ini ({r.nama_hari}) jadwalnya rest day."
     else:
         gerakan = ", ".join(
-            f"{e['nama']} {e['set']}x{e['rep']}" for e in get_data().exercises.get(r.split_hari_ini, [])
+            f"{e['nama']} {e['set']}x{e['rep']}"
+            for e in gerakan_utama(get_data().exercises.get(r.split_hari_ini, []))
         )
         teks = f"Jadwal latihannya hari ini ({r.nama_hari}): {r.split_hari_ini} — {gerakan}."
     if quest is not None:
@@ -140,6 +141,17 @@ def konteks_user(db: Session, user: User) -> str:
         f"Program: {p.program.key_name}. Target harian: {r.target_kalori} kkal, protein {r.target_protein} g "
         f"(TDEE {round(r.tdee)} kkal)."
     )
+    from app.services import fokus  # impor di sini: fokus memakai modul ini
+
+    imt = fokus.info_imt(r.berat_kg, r.tinggi_cm)
+    cocok = fokus.kecocokan_program(db, p.program.key_name, r.berat_kg, r.tinggi_cm)
+    baris.append(f"IMT {imt.nilai:g} ({imt.label.lower()}).")
+    if cocok.tingkat in ("perhatian", "tidak_disarankan"):
+        baris.append(
+            f"Catatan Sistem: program {p.program.key_name} {cocok.tingkat.replace('_', ' ')} untuk IMT-nya. "
+            f"{cocok.pesan} Program yang lebih pas: {', '.join(cocok.saran) or '-'}. Dia bisa mengganti "
+            "fokus di halaman Profil."
+        )
     baris.append(_rencana_hari_ini(db, user, r))
 
     latihan = _latihan_7_hari(db, user)

@@ -21,11 +21,54 @@ export type ProfileIn = {
   zona_waktu: string;
 };
 
+/** Ubah profil tanpa mencatat timbangan baru: `berat_kg` boleh dikosongkan (wajib saat onboarding). */
+export type ProfileUbah = Omit<ProfileIn, "berat_kg"> & { berat_kg?: number };
+
+// --- Fokus latihan: IMT, kecocokan program, progres (services/fokus.py) ---
+
+export type KategoriImt = "kurus_berat" | "kurus" | "ramping" | "normal" | "gemuk" | "obesitas";
+export type Imt = {
+  nilai: number;
+  kategori: KategoriImt;
+  label: string;
+  berat_normal_min: number;
+  berat_normal_max: number;
+};
+export type TingkatCocok = "disarankan" | "cocok" | "perhatian" | "tidak_disarankan";
+/** Cocok tidaknya program dengan IMT; `saran` = program pengganti kalau kurang cocok. */
+export type Kecocokan = { program: string; tingkat: TingkatCocok; pesan: string; saran: string[] };
+export type SaranProgram = { tinggi_cm: number; berat_kg: number; imt: Imt; program: Kecocokan[] };
+
+export type StatusProgres = "terlalu_dini" | "perlu_timbang" | "berkembang" | "stagnan" | "berlawanan";
+export type ProgresProgram = {
+  program: string;
+  arah: "turun" | "naik" | "jaga";
+  mulai: string; // YYYY-MM-DD
+  hari_berjalan: number;
+  berat_awal: number | null;
+  berat_kini: number | null;
+  selisih_kg: number | null;
+  laju_kg_per_minggu: number | null;
+  timbang_sejak_mulai: number;
+  hari_latihan: number;
+  target_latihan_per_minggu: number;
+  latihan_per_minggu: number;
+  quest_selesai: number;
+  quest_total: number;
+  status: StatusProgres;
+  judul: string;
+  pesan: string;
+  riwayat_berat: { tanggal: string; berat_kg: number }[];
+};
+
 export type Profile = ProfileIn & {
   usia: number;
+  program_mulai: string; // YYYY-MM-DD
   tdee_estimasi: number;
   target_kalori_harian: number;
   target_protein_harian_g: number;
+  imt: Imt;
+  kecocokan: Kecocokan;
 };
 
 export type Program = { deskripsi: string; alias: string[] };
@@ -106,7 +149,21 @@ export type Quest = {
 
 // --- Workout (schemas/workout.py) ---
 
-export type Gerakan = { id: number; nama: string; kategori: string; set: number; rep: string };
+/** Perkiraan kontribusi satu otot pada sebuah gerakan (total satu gerakan = 100). */
+export type OtotGerakan = { otot: string; persen: number };
+
+export type Gerakan = {
+  id: number;
+  nama: string;
+  kategori: string;
+  set: number;
+  rep: string;
+  teknik: string | null;
+  alat: string | null;
+  otot: OtotGerakan[];
+  /** true = bagian program default (masuk jadwal & daily quest); false = variasi tambahan. */
+  utama: boolean;
+};
 
 export type SetLatihan = {
   id: number;

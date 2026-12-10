@@ -155,7 +155,9 @@ def rancang_daily_quest(db: Session, user: User, hari: date) -> UserQuest:
         quest.dibuat_ai = False
         return quest
 
-    gerakan = db.scalars(select(Exercise).where(Exercise.kategori == split).order_by(Exercise.id)).all()
+    gerakan = db.scalars(
+        select(Exercise).where(Exercise.kategori == split, Exercise.utama.is_(True)).order_by(Exercise.id)
+    ).all()
     max_set = MAX_SET[user.stats.rank]
     db.commit()  # tutup transaksi baca sebelum menunggu AI beberapa detik
 

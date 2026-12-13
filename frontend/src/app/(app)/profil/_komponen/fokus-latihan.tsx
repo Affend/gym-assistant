@@ -31,7 +31,7 @@ export function FokusLatihan({ profil }: { profil: Profile }) {
     <SystemPanel judul="Fokus Latihan" kanan={<LencanaTingkat tingkat={profil.kecocokan.tingkat} />}>
       <div className="space-y-5">
         <div>
-          <p className="text-2xl font-bold tracking-tight text-neon text-glow">{namaProgram(profil.program)}</p>
+          <p className="text-2xl font-bold tracking-tight text-neon">{namaProgram(profil.program)}</p>
           {deskripsi && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{deskripsi}</p>}
         </div>
 

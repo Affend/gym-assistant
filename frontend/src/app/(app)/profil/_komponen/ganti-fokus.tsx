@@ -152,7 +152,7 @@ export function GantiFokus({
                     className={cn(
                       "w-full rounded-lg border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55",
                       pilihan === kunci
-                        ? "border-neon bg-neon/10 shadow-[0_0_16px_-6px_var(--neon)]"
+                        ? "border-neon bg-neon/10"
                         : "border-input bg-background/40 hover:border-neon/50",
                     )}
                   >
@@ -198,7 +198,7 @@ export function GantiFokus({
           <Langkah ke={3} judul="Konfirmasi" />
           <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             {namaProgram(profil.program)} <ArrowRight className="size-4 text-muted-foreground" />
-            <span className="text-neon text-glow">{namaProgram(pilihan)}</span>
+            <span className="text-neon">{namaProgram(pilihan)}</span>
           </p>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
             <li>Jadwal mingguan dan target kalori/protein berubah mulai hari ini.</li>

@@ -61,7 +61,7 @@ function PitaMinggu({ hari }: { hari: HariJadwal[] }) {
                 "grid size-9 place-items-center rounded-xl border text-xs transition-colors",
                 h.status_quest === "selesai" && "border-chart-3/60 bg-chart-3/20 text-chart-3",
                 h.status_quest === "gagal" && "border-destructive/50 bg-destructive/15 text-destructive",
-                !h.status_quest && h.hari_ini && "border-neon bg-neon/15 text-neon shadow-[0_0_14px_-4px_var(--neon)]",
+                !h.status_quest && h.hari_ini && "border-neon bg-neon/15 text-neon",
                 !h.status_quest && !h.hari_ini && "border-border bg-card/50 text-muted-foreground",
               )}
               title={h.split ? namaSplit(h.split) : "Rest Day"}

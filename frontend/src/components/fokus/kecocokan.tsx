@@ -106,7 +106,7 @@ export function BarImt({ imt, className }: { imt: Imt; className?: string }) {
           ))}
         </div>
         <span
-          className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground shadow-[0_0_10px_var(--neon)]"
+          className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground"
           style={{ left: lebar(SKALA_MIN, posisi) }}
         />
       </div>

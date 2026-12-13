@@ -102,7 +102,7 @@ export function LangkahTubuh({
                   className={cn(
                     "h-10 rounded-lg border text-sm capitalize transition-colors",
                     field.value === jk
-                      ? "border-neon bg-neon/10 text-neon shadow-[0_0_14px_-4px_var(--neon)]"
+                      ? "border-neon bg-neon/10 text-neon"
                       : "border-input bg-input/20 text-muted-foreground hover:border-neon/50",
                   )}
                 >

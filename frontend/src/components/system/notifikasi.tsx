@@ -167,7 +167,7 @@ export function OverlayHadiah() {
               </motion.div>
             ) : (
               <motion.p
-                className="sys-text text-7xl font-bold text-neon text-glow"
+                className="sys-text text-7xl font-bold text-neon"
                 initial={{ opacity: 0, scale: 0.5 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.2, type: "spring", stiffness: 220, damping: 12 }}

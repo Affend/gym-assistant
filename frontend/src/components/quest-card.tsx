@@ -1,17 +1,19 @@
 "use client";
 
 import { cn } from "cn";
-import { Check, Dumbbell, Sparkles } from "lucide-react";
+import { Check, Dumbbell, PlayCircle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DialogCaraGerakan } from "@/components/gerakan/cara-gerakan";
+import { PeragaDiam, punyaPeraga } from "@/components/gerakan/peraga";
 import { BarXp } from "@/components/system/stats";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fmtAngka, LABEL_TIPE_QUEST, sisaWaktu } from "@/lib/format";
-import { useLaporQuest } from "@/lib/queries";
-import type { Progres, Quest, Tugas } from "@/lib/types";
+import { useDaftarGerakan, useLaporQuest } from "@/lib/queries";
+import type { Gerakan, Progres, Quest, Tugas } from "@/lib/types";
 
 const WARNA_TIPE: Record<string, string> = {
   daily: "var(--neon)",
@@ -85,11 +87,16 @@ export function QuestCard({ quest, kini }: { quest: Quest; kini: number }) {
   const warna = WARNA_TIPE[quest.tipe] ?? "var(--neon)";
   const status = STATUS[quest.status] ?? STATUS.aktif;
   const aktif = quest.status === "aktif";
+  // Tugas latihan dicocokkan ke katalog supaya ada peraga "cara melakukan".
+  const katalog = useDaftarGerakan();
+  const gerakanTugas = (t: Tugas) =>
+    t.exercise_id != null ? katalog.data?.find((g) => g.id === t.exercise_id) : undefined;
+  const [cara, setCara] = useState<Gerakan | null>(null);
 
   return (
     <article
       className={cn("sys-panel space-y-4 p-5", !aktif && "opacity-80")}
-      style={{ borderColor: `color-mix(in oklch, ${warna} 45%, transparent)` }}
+      style={{ borderLeft: `3px solid ${warna}` }}
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <span className="sys-label flex items-center gap-1.5" style={{ color: warna }}>
@@ -118,21 +125,47 @@ export function QuestCard({ quest, kini }: { quest: Quest; kini: number }) {
       <ul className="space-y-3">
         {quest.tugas.map((t, i) => {
           const p = quest.progres[i];
+          const g = gerakanTugas(t);
+          const adaCara = g && punyaPeraga(g.nama);
           return (
             <li key={`${t.nama}-${i}`} className="space-y-2">
               <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
                   <span
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded border",
+                      "grid size-5 shrink-0 place-items-center rounded-sm border",
                       p?.tuntas ? "border-chart-3 bg-chart-3/20 text-chart-3" : "border-input",
                     )}
                   >
                     {p?.tuntas && <Check className="size-3.5" />}
                   </span>
+                  {adaCara && (
+                    <button
+                      type="button"
+                      onClick={() => setCara(g)}
+                      className="block w-14 shrink-0 overflow-hidden rounded-sm border border-border bg-(--peraga-latar) transition-colors hover:border-muted-foreground"
+                      aria-label={`Lihat cara ${g.nama}`}
+                    >
+                      <PeragaDiam nama={g.nama} otot={g.otot} className="block aspect-4/3 w-full" />
+                    </button>
+                  )}
                   <div className="min-w-0">
                     <p className="truncate text-sm">{t.nama}</p>
-                    <p className="sys-text text-[11px] text-muted-foreground">{targetTugas(t)}</p>
+                    <p className="sys-text text-[11px] text-muted-foreground">
+                      {targetTugas(t)}
+                      {adaCara && (
+                        <>
+                          {" · "}
+                          <button
+                            type="button"
+                            onClick={() => setCara(g)}
+                            className="inline-flex items-center gap-1 font-medium text-neon hover:underline"
+                          >
+                            <PlayCircle className="size-3" /> Lihat cara
+                          </button>
+                        </>
+                      )}
+                    </p>
                   </div>
                 </div>
                 {p && (
@@ -156,6 +189,8 @@ export function QuestCard({ quest, kini }: { quest: Quest; kini: number }) {
           <Dumbbell /> Catat latihan
         </Link>
       )}
+
+      {cara && <DialogCaraGerakan g={cara} onTutup={() => setCara(null)} />}
     </article>
   );
 }

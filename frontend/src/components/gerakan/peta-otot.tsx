@@ -121,7 +121,7 @@ export function DaftarOtot({ otot, className }: { otot: OtotGerakan[]; className
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted">
             <div
-              className="h-full rounded-full bg-neon shadow-[0_0_8px_-1px_var(--neon)]"
+              className="h-full rounded-full bg-neon"
               style={{ width: `${o.persen}%`, opacity: 0.4 + (0.6 * o.persen) / maks }}
             />
           </div>

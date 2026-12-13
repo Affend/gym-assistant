@@ -169,7 +169,7 @@ function Sapaan({ nama }: { nama: string }) {
       <div>
         <p className="sys-label">Status</p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
-          {sapaan(new Date(kini).getHours())}, <span className="text-gradient">{nama.split(" ")[0]}</span> 👋
+          {sapaan(new Date(kini).getHours())}, <span className="text-neon">{nama.split(" ")[0]}</span> 👋
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{SEMANGAT[hariKe % SEMANGAT.length]}</p>
       </div>
@@ -307,7 +307,7 @@ function IsiStatus() {
             <Flame
               className={cn(
                 "size-10",
-                s.streak_hari > 0 ? "text-gold drop-shadow-[0_0_10px_var(--gold)]" : "text-muted-foreground",
+                s.streak_hari > 0 ? "text-gold" : "text-muted-foreground",
               )}
             />
             <div>

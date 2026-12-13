@@ -36,7 +36,7 @@ export function LangkahHasil({ hasil, onMasuk }: { hasil: AwakeningOut; onMasuk:
           transition={{ delay: 1.5 }}
         >
           <p className="sys-label">Level</p>
-          <p className="sys-text text-4xl font-bold leading-none text-glow">{s.level}</p>
+          <p className="sys-text text-4xl font-bold leading-none">{s.level}</p>
           <BarXp persen={s.progres_level_persen} />
           <p className="sys-text text-[11px] text-muted-foreground">
             {s.xp_di_level_ini} / {s.xp_untuk_naik_level} XP

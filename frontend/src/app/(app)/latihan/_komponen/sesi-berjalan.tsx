@@ -1,10 +1,12 @@
 "use client";
 
 import { cn } from "cn";
-import { Camera, Check, MessageCircleQuestion, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, Check, MessageCircleQuestion, PlayCircle, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { DialogCaraGerakan } from "@/components/gerakan/cara-gerakan";
+import { punyaPeraga } from "@/components/gerakan/peraga";
 import { didukungKamera, KoreksiForm } from "@/components/kamera";
 import { Field } from "@/components/system/field";
 import { PesanGalat, SystemPanel } from "@/components/system/panel";
@@ -94,6 +96,7 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
   const [beban, setBeban] = useState("");
   const [durasi, setDurasi] = useState("");
   const [kamera, setKamera] = useState(false);
+  const [lihatCara, setLihatCara] = useState(false);
 
   // Gerakan split sesi ini didahulukan di daftar.
   const kategori = [...new Set(gerakan.map((g) => g.kategori))].sort((a, b) =>
@@ -161,6 +164,15 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
         </Select>
         {g && (
           <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {punyaPeraga(g.nama) && (
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-xs text-neon transition-colors hover:text-foreground"
+                onClick={() => setLihatCara(true)}
+              >
+                <PlayCircle className="size-3.5" /> Lihat cara melakukannya
+              </button>
+            )}
             {didukungKamera(g.nama) && (
               <button
                 type="button"
@@ -180,6 +192,7 @@ function FormSet({ sesi, gerakan }: { sesi: Sesi; gerakan: Gerakan[] }) {
           </div>
         )}
       </Field>
+      {lihatCara && g && <DialogCaraGerakan g={g} onTutup={() => setLihatCara(false)} />}
       {kamera && g && (
         <KoreksiForm
           nama={g.nama}
@@ -296,7 +309,7 @@ export function SesiBerjalan({ sesi }: { sesi: Sesi }) {
     <>
       <SystemPanel
         judul={`Sesi Berjalan · ${namaSplit(sesi.split_hari)}`}
-        kanan={<span className="sys-text text-sm text-neon text-glow tabular-nums">{fmtStopwatch(lama)}</span>}
+        kanan={<span className="sys-text text-sm text-neon tabular-nums">{fmtStopwatch(lama)}</span>}
       >
         <div className="sys-text mb-5 grid grid-cols-3 gap-2 text-center">
           {[

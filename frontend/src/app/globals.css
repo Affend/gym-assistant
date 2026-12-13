@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-sans: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
+  --font-heading: var(--font-plex-sans);
   --color-neon: var(--neon);
   --color-violet: var(--violet);
   --color-gold: var(--gold);
@@ -53,48 +53,62 @@
 }
 
 /*
- * Tema "System": selalu gelap. Navy hampir hitam, aksen cyan neon + ungu.
+ * Tema "Carbon": abu-abu netral (Gray 100) dengan satu aksen biru — tenang, tanpa glow/gradien.
+ * Lapisan: latar #161616 → panel #262626 → elemen di panel #393939.
  * Variabel di :root dan .dark sama supaya varian dark: milik shadcn tetap cocok.
  */
 :root,
 .dark {
-  --background: oklch(0.13 0.025 266);
-  --foreground: oklch(0.93 0.015 250);
-  --card: oklch(0.165 0.035 266);
-  --card-foreground: oklch(0.93 0.015 250);
-  --popover: oklch(0.17 0.035 266);
-  --popover-foreground: oklch(0.93 0.015 250);
-  --primary: oklch(0.82 0.14 212);
-  --primary-foreground: oklch(0.16 0.03 266);
-  --secondary: oklch(0.23 0.045 270);
-  --secondary-foreground: oklch(0.93 0.015 250);
-  --muted: oklch(0.21 0.035 266);
-  --muted-foreground: oklch(0.7 0.035 255);
-  --accent: oklch(0.26 0.07 290);
-  --accent-foreground: oklch(0.95 0.02 290);
-  --destructive: oklch(0.68 0.2 22);
-  --border: oklch(0.82 0.14 212 / 16%);
-  --input: oklch(0.82 0.14 212 / 22%);
-  --ring: oklch(0.82 0.14 212);
-  --chart-1: oklch(0.82 0.14 212);
-  --chart-2: oklch(0.66 0.22 295);
-  --chart-3: oklch(0.8 0.15 160);
-  --chart-4: oklch(0.83 0.15 85);
-  --chart-5: oklch(0.68 0.2 22);
-  --radius: 0.7rem;
-  --sidebar: oklch(0.15 0.03 266);
-  --sidebar-foreground: oklch(0.93 0.015 250);
-  --sidebar-primary: oklch(0.82 0.14 212);
-  --sidebar-primary-foreground: oklch(0.16 0.03 266);
-  --sidebar-accent: oklch(0.23 0.045 270);
-  --sidebar-accent-foreground: oklch(0.93 0.015 250);
-  --sidebar-border: oklch(0.82 0.14 212 / 16%);
-  --sidebar-ring: oklch(0.82 0.14 212);
+  --background: #161616;
+  --foreground: #f4f4f4;
+  --card: #262626;
+  --card-foreground: #f4f4f4;
+  --popover: #262626;
+  --popover-foreground: #f4f4f4;
+  --primary: #0f62fe;
+  --primary-foreground: #ffffff;
+  --secondary: #393939;
+  --secondary-foreground: #f4f4f4;
+  --muted: #393939;
+  --muted-foreground: #a8a8a8;
+  --accent: #333333;
+  --accent-foreground: #f4f4f4;
+  --destructive: #fa4d56;
+  --border: #393939;
+  --input: #525252;
+  --ring: #ffffff;
+  --chart-1: #4589ff;
+  --chart-2: #a56eff;
+  --chart-3: #42be65;
+  --chart-4: #f1c21b;
+  --chart-5: #ff832b;
+  --radius: 0.25rem;
+  --sidebar: #161616;
+  --sidebar-foreground: #f4f4f4;
+  --sidebar-primary: #0f62fe;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #393939;
+  --sidebar-accent-foreground: #f4f4f4;
+  --sidebar-border: #393939;
+  --sidebar-ring: #ffffff;
 
-  --neon: oklch(0.82 0.14 212);
-  --violet: oklch(0.66 0.22 295);
-  --gold: oklch(0.83 0.15 85);
-  --panel: oklch(0.16 0.04 268 / 82%);
+  /* Nama lama tetap dipakai komponen: "neon" = teks/ikon aksen biru, "violet" = aksen kedua, "gold" = XP/peringatan. */
+  --neon: #78a9ff;
+  --violet: #be95ff;
+  --gold: #f1c21b;
+  --panel: #262626;
+
+  /* Peraga gerakan (manekin animasi). */
+  --peraga-latar: #1c1c1c;
+  --peraga-tubuh: #e0e0e0;
+  --peraga-tubuh-jauh: #8d8d8d;
+  --peraga-sorot: #78a9ff;
+  --peraga-sorot-jauh: #4a6da8;
+  --peraga-alat: #a8a8a8;
+  --peraga-alat-isi: #393939;
+  --peraga-alat-gelap: #6f6f6f;
+  --peraga-kabel: #c6c6c6;
+  --peraga-lantai: #525252;
   color-scheme: dark;
 }
 
@@ -104,130 +118,70 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Grid tipis + cahaya samar di atas: latar "ruang sistem". */
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, oklch(0.66 0.22 295 / 18%), transparent 70%),
-      radial-gradient(ellipse 60% 40% at 50% 110%, oklch(0.82 0.14 212 / 10%), transparent 70%),
-      linear-gradient(oklch(0.82 0.14 212 / 4%) 1px, transparent 1px),
-      linear-gradient(90deg, oklch(0.82 0.14 212 / 4%) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
-    background-attachment: fixed;
   }
   html {
     @apply font-sans;
   }
   ::selection {
-    background: oklch(0.82 0.14 212 / 30%);
+    background: rgb(69 137 255 / 35%);
   }
 }
 
 @layer components {
-  /* Panel jendela sistem: kaca gelap, garis cyan tipis, siku di sudut. */
+  /* Panel ("tile"): lapisan abu-abu datar dengan garis tipis. */
   .sys-panel {
     position: relative;
     background: var(--panel);
-    border: 1px solid oklch(0.82 0.14 212 / 28%);
+    border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow:
-      0 0 0 1px oklch(0.66 0.22 295 / 8%),
-      0 0 32px -8px oklch(0.82 0.14 212 / 25%),
-      inset 0 1px 0 oklch(1 0 0 / 4%);
-    backdrop-filter: blur(10px);
-  }
-  .sys-panel::before,
-  .sys-panel::after {
-    content: "";
-    position: absolute;
-    width: 14px;
-    height: 14px;
-    pointer-events: none;
-    border-color: var(--neon);
-    border-style: solid;
-  }
-  .sys-panel::before {
-    top: -1px;
-    left: -1px;
-    border-width: 2px 0 0 2px;
-    border-top-left-radius: var(--radius);
-  }
-  .sys-panel::after {
-    right: -1px;
-    bottom: -1px;
-    border-width: 0 2px 2px 0;
-    border-bottom-right-radius: var(--radius);
   }
 
-  /* Teks suara "Sistem". */
+  /* Angka & teks data: rata lebar supaya tidak goyang saat berubah. */
   .sys-text {
-    font-family: var(--font-geist-mono), ui-monospace, monospace;
-    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
   }
+  /* Label kecil di atas judul / judul panel. */
   .sys-label {
-    font-family: var(--font-geist-mono), ui-monospace, monospace;
-    font-size: 0.7rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--neon);
-  }
-  .text-glow {
-    text-shadow: 0 0 12px oklch(0.82 0.14 212 / 55%);
-  }
-  .text-glow-violet {
-    text-shadow: 0 0 14px oklch(0.66 0.22 295 / 60%);
-  }
-  .neon-gradient {
-    background: linear-gradient(90deg, var(--neon), var(--violet));
-  }
-  .text-gradient {
-    background: linear-gradient(100deg, var(--neon) 10%, var(--violet) 90%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.35;
+    color: var(--muted-foreground);
   }
 
-  /* Kartu yang bisa diklik: naik sedikit + garis neon saat disorot. */
+  /* Kartu yang bisa diklik. */
   .kartu-aksi {
     position: relative;
-    border-radius: calc(var(--radius) * 1.6);
+    border-radius: var(--radius);
     border: 1px solid var(--border);
-    background:
-      linear-gradient(160deg, oklch(0.82 0.14 212 / 7%), transparent 55%),
-      oklch(0.17 0.035 266 / 85%);
+    background: var(--card);
     transition:
-      transform 0.2s ease,
-      border-color 0.2s ease,
-      box-shadow 0.2s ease;
+      background-color 0.15s ease,
+      border-color 0.15s ease;
   }
   .kartu-aksi:hover {
-    transform: translateY(-2px);
-    border-color: oklch(0.82 0.14 212 / 45%);
-    box-shadow: 0 12px 32px -14px oklch(0.82 0.14 212 / 45%);
+    background: #333333;
+    border-color: #525252;
   }
 
   /* --- AI Buddy ---------------------------------------------------------------------- */
   .buddy-jendela {
-    background:
-      radial-gradient(120% 60% at 100% 0%, oklch(0.66 0.22 295 / 14%), transparent 60%),
-      radial-gradient(90% 50% at 0% 100%, oklch(0.82 0.14 212 / 10%), transparent 60%),
-      oklch(0.15 0.035 266 / 97%);
-    backdrop-filter: blur(16px);
+    background: var(--card);
   }
   @media (min-width: 640px) {
     .buddy-jendela {
-      border: 1px solid oklch(0.82 0.14 212 / 30%);
-      box-shadow:
-        0 24px 64px -16px oklch(0 0 0 / 70%),
-        0 0 40px -12px oklch(0.82 0.14 212 / 35%);
+      border: 1px solid var(--border);
+      box-shadow: 0 24px 64px -16px rgb(0 0 0 / 70%);
     }
   }
   .buddy-tombol {
-    background: linear-gradient(135deg, oklch(0.82 0.14 212 / 25%), oklch(0.66 0.22 295 / 30%));
-    border: 1px solid oklch(0.82 0.14 212 / 45%);
-    box-shadow:
-      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
-      0 0 0 0 oklch(0.82 0.14 212 / 45%);
-    backdrop-filter: blur(10px);
-    animation: buddy-denyut 3.2s ease-out infinite;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    box-shadow: 0 8px 24px -8px rgb(0 0 0 / 70%);
+    transition: background-color 0.15s ease;
+  }
+  .buddy-tombol:hover {
+    background: #0050e6;
   }
   .buddy-mengambang {
     animation: buddy-ambang 2.4s ease-in-out infinite;
@@ -249,32 +203,19 @@
     height: 1rem;
     margin-left: 2px;
     vertical-align: text-bottom;
-    border-radius: 2px;
+    border-radius: 1px;
     background: var(--neon);
     animation: buddy-kursor 0.9s steps(2) infinite;
   }
 }
 
-@keyframes buddy-denyut {
-  0% {
-    box-shadow:
-      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
-      0 0 0 0 oklch(0.82 0.14 212 / 45%);
-  }
-  70%,
-  100% {
-    box-shadow:
-      0 10px 30px -8px oklch(0.66 0.22 295 / 55%),
-      0 0 0 14px oklch(0.82 0.14 212 / 0%);
-  }
-}
 @keyframes buddy-ambang {
   0%,
   100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-3px);
   }
 }
 @keyframes buddy-kedip {
@@ -312,32 +253,8 @@
     opacity: 0;
   }
 }
-@keyframes aurora {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(4%, 3%, 0) scale(1.08);
-  }
-}
-
-/* Cahaya aurora pelan di belakang semua halaman. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -20%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(35% 30% at 20% 25%, oklch(0.66 0.22 295 / 13%), transparent 70%),
-    radial-gradient(30% 28% at 80% 70%, oklch(0.82 0.14 212 / 10%), transparent 70%);
-  animation: aurora 22s ease-in-out infinite;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  body::before,
-  .buddy-tombol,
   .buddy-mengambang,
   .buddy-mata,
   .buddy-antena,

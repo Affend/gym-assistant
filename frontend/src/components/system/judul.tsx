@@ -3,7 +3,7 @@
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
-/** Judul halaman: ikon bercahaya, label kecil, judul besar, dan keterangan opsional. */
+/** Judul halaman: ikon, label kecil, judul besar, dan keterangan opsional. */
 export function JudulHalaman({
   ikon: Ikon,
   label,
@@ -25,12 +25,12 @@ export function JudulHalaman({
       className="flex flex-wrap items-end justify-between gap-4"
     >
       <div className="flex min-w-0 items-center gap-3.5">
-        <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-neon/30 bg-linear-to-br from-neon/15 to-violet/20 text-neon shadow-[0_0_24px_-6px_var(--neon)]">
-          <Ikon className="size-5.5" />
+        <span className="grid size-11 shrink-0 place-items-center rounded-md bg-card text-neon ring-1 ring-border">
+          <Ikon className="size-5" />
         </span>
         <div className="min-w-0">
           <p className="sys-label">{label}</p>
-          <h1 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{judul}</h1>
+          <h1 className="mt-0.5 text-2xl font-semibold tracking-tight sm:text-3xl">{judul}</h1>
           {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
         </div>
       </div>

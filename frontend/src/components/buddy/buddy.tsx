@@ -273,7 +273,7 @@ function TombolBuddy({
             initial={{ opacity: 0, y: 8, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.95 }}
-            className="relative max-w-60 rounded-2xl rounded-br-sm border border-neon/40 bg-popover/95 py-2 pr-7 pl-3 text-sm shadow-[0_8px_30px_-6px_oklch(0.82_0.14_212/35%)] backdrop-blur"
+            className="relative max-w-60 rounded-2xl rounded-br-sm border border-neon/40 bg-popover/95 py-2 pr-7 pl-3 text-sm backdrop-blur"
           >
             <button type="button" className="text-left" onClick={() => {
               setColek(null);
@@ -467,7 +467,7 @@ function DaftarPesan({
       {pesan.map((p) =>
         p.role === "user" ? (
           <motion.div key={p.kunci} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
-            <p className="max-w-[85%] rounded-2xl rounded-br-md bg-linear-to-br from-neon to-violet px-3.5 py-2 text-sm whitespace-pre-wrap text-primary-foreground shadow-[0_6px_20px_-8px_var(--neon)]">
+            <p className="max-w-[85%] rounded-2xl rounded-br-md bg-primary px-3.5 py-2 text-sm whitespace-pre-wrap text-primary-foreground">
               {p.isi}
             </p>
           </motion.div>
@@ -539,7 +539,7 @@ function Masukan({
 
   return (
     <div className="border-t border-border px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex items-end gap-2 rounded-2xl border border-input bg-input/20 p-1.5 pl-3.5 transition-colors focus-within:border-neon/60 focus-within:shadow-[0_0_0_3px_oklch(0.82_0.14_212/15%)]">
+      <div className="flex items-end gap-2 rounded-2xl border border-input bg-input/20 p-1.5 pl-3.5 transition-colors focus-within:border-neon/60">
         <textarea
           ref={area}
           rows={1}

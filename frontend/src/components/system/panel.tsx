@@ -5,7 +5,7 @@ import { motion } from "motion/react";
 
 import { Button } from "@/components/ui/button";
 
-/** Jendela "Sistem": kaca gelap dengan garis neon dan judul bergaya terminal. */
+/** Panel konten: lapisan abu-abu datar dengan judul kecil. */
 export function SystemPanel({
   judul,
   kanan,
@@ -19,17 +19,14 @@ export function SystemPanel({
 }) {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 12, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.35, ease: "easeOut" }}
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, ease: "easeOut" }}
       className={cn("sys-panel p-5 sm:p-6", className)}
     >
       {judul && (
-        <header className="mb-5 flex items-center justify-between gap-3 border-b border-border pb-3">
-          <h2 className="sys-label flex items-center gap-2">
-            <span className="inline-block size-1.5 animate-pulse rounded-full bg-neon shadow-[0_0_8px_var(--neon)]" />
-            {judul}
-          </h2>
+        <header className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold tracking-tight">{judul}</h2>
           {kanan}
         </header>
       )}
@@ -82,7 +79,7 @@ export function PesanGalat({ children }: { children?: React.ReactNode }) {
 export function MemuatSistem({ pesan = "Menghubungkan ke Sistem..." }: { pesan?: string }) {
   return (
     <div className="flex flex-1 items-center justify-center p-6">
-      <p className="sys-text animate-pulse text-sm text-neon text-glow">{pesan}</p>
+      <p className="sys-text animate-pulse text-sm text-neon">{pesan}</p>
     </div>
   );
 }

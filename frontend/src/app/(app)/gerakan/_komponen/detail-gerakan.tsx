@@ -3,6 +3,7 @@
 import { AlertTriangle, ArrowLeft, Camera, MessageCircleQuestion } from "lucide-react";
 
 import { IlustrasiAlat } from "@/components/gerakan/ilustrasi-alat";
+import { PeragaDiam, PeragaGerakan, punyaPeraga } from "@/components/gerakan/peraga";
 import { DaftarOtot, PetaOtot } from "@/components/gerakan/peta-otot";
 import { didukungKamera } from "@/components/kamera";
 import { SystemPanel } from "@/components/system/panel";
@@ -17,8 +18,8 @@ function Lencana({ children, terang }: { children: React.ReactNode; terang?: boo
     <span
       className={
         terang
-          ? "sys-text rounded-full border border-neon/50 bg-neon/15 px-2.5 py-0.5 text-[11px] text-neon"
-          : "sys-text rounded-full border border-border bg-card/60 px-2.5 py-0.5 text-[11px] text-muted-foreground"
+          ? "rounded-sm bg-primary/15 px-2 py-0.5 text-xs font-medium text-neon"
+          : "rounded-sm bg-muted px-2 py-0.5 text-xs text-muted-foreground tabular-nums"
       }
     >
       {children}
@@ -42,6 +43,7 @@ export function DetailGerakan({
   const teknik = g.teknik ? pecahTeknik(g.teknik) : null;
   const utama = ototUtama(g);
   const serupa = semua.filter((x) => x.id !== g.id && utama && ototUtama(x) === utama).slice(0, 4);
+  const adaPeraga = punyaPeraga(g.nama);
 
   return (
     <div className="space-y-5">
@@ -50,14 +52,18 @@ export function DetailGerakan({
       </Button>
 
       <SystemPanel>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="grid h-32 shrink-0 place-items-center rounded-2xl border border-neon/25 bg-linear-to-br from-neon/10 to-violet/15 sm:w-52">
-            <IlustrasiAlat alat={g.alat} className="h-24 w-36" judul={`Ilustrasi alat: ${labelAlat(g.alat)}`} />
-          </div>
-          <div className="min-w-0 flex-1 space-y-3">
+        <div className="grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:items-start">
+          {adaPeraga ? (
+            <PeragaGerakan nama={g.nama} otot={g.otot} />
+          ) : (
+            <div className="grid aspect-4/3 place-items-center rounded-md border border-border bg-(--peraga-latar) text-muted-foreground">
+              <IlustrasiAlat alat={g.alat} className="h-24 w-36" judul={`Ilustrasi alat: ${labelAlat(g.alat)}`} />
+            </div>
+          )}
+          <div className="min-w-0 space-y-4">
             <div>
               <p className="sys-label">{namaSplit(g.kategori)}</p>
-              <h1 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{g.nama}</h1>
+              <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{g.nama}</h1>
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Lencana terang>{labelAlat(g.alat)}</Lencana>
@@ -66,9 +72,15 @@ export function DetailGerakan({
               </Lencana>
               <Lencana>{g.utama ? "Ada di program" : "Variasi"}</Lencana>
             </div>
+            {adaPeraga && (
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Bagian tubuh berwarna biru pada peraga adalah otot utama yang bekerja. Klik gambar fase untuk berhenti
+                di posisi itu, atau putar pelan dengan tombol 0,5×.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               {didukungKamera(g.nama) && (
-                <Button className="font-semibold" onClick={onKamera}>
+                <Button onClick={onKamera}>
                   <Camera /> Cek form pakai kamera
                 </Button>
               )}
@@ -83,28 +95,13 @@ export function DetailGerakan({
         </div>
       </SystemPanel>
 
-      {g.otot.length > 0 && (
-        <SystemPanel judul="Otot yang bekerja">
-          <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <PetaOtot otot={g.otot} className="mx-auto max-w-72" />
-            <div>
-              <DaftarOtot otot={g.otot} />
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                Persentase adalah perkiraan peran tiap otot (penggerak utama, pembantu, penstabil) — bukan hasil ukur
-                alat, dan bisa berubah sedikit tergantung variasi teknikmu.
-              </p>
-            </div>
-          </div>
-        </SystemPanel>
-      )}
-
       {teknik && (
         <SystemPanel judul="Teknik yang benar">
           <p className="text-[15px] leading-relaxed font-medium">{teknik.inti}</p>
           <ol className="mt-4 space-y-3">
             {teknik.langkah.map((l, i) => (
               <li key={l} className="flex gap-3 text-sm leading-relaxed text-foreground/90">
-                <span className="sys-text grid size-6 shrink-0 place-items-center rounded-full border border-neon/40 bg-neon/10 text-[11px] text-neon">
+                <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-muted text-xs font-semibold tabular-nums">
                   {i + 1}
                 </span>
                 <span className="pt-0.5">{l}</span>
@@ -112,7 +109,7 @@ export function DetailGerakan({
             ))}
           </ol>
           {teknik.kesalahan.length > 0 && (
-            <div className="mt-5 rounded-xl border border-gold/35 bg-gold/8 p-4">
+            <div className="mt-5 border-l-2 border-gold bg-gold/8 p-4">
               <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-gold">
                 <AlertTriangle className="size-4" /> Kesalahan umum
               </p>
@@ -129,6 +126,21 @@ export function DetailGerakan({
         </SystemPanel>
       )}
 
+      {g.otot.length > 0 && (
+        <SystemPanel judul="Otot yang bekerja">
+          <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <PetaOtot otot={g.otot} className="mx-auto max-w-72" />
+            <div>
+              <DaftarOtot otot={g.otot} />
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                Persentase adalah perkiraan peran tiap otot (penggerak utama, pembantu, penstabil) — bukan hasil ukur
+                alat, dan bisa berubah sedikit tergantung variasi teknikmu.
+              </p>
+            </div>
+          </div>
+        </SystemPanel>
+      )}
+
       {serupa.length > 0 && utama && (
         <SystemPanel judul={`Gerakan lain untuk ${labelOtot(utama).toLowerCase()}`}>
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -137,12 +149,18 @@ export function DetailGerakan({
                 <button
                   type="button"
                   onClick={() => onPilih(x.id)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-border bg-card/50 p-2.5 text-left transition-colors hover:border-neon/40 hover:bg-neon/5"
+                  className="flex w-full items-center gap-3 rounded-md border border-border bg-card p-2 text-left transition-colors hover:border-muted-foreground/70 hover:bg-muted/40"
                 >
-                  <IlustrasiAlat alat={x.alat} className="h-9 w-14 shrink-0" />
+                  <span className="block w-16 shrink-0 overflow-hidden rounded-sm bg-(--peraga-latar)">
+                    {punyaPeraga(x.nama) ? (
+                      <PeragaDiam nama={x.nama} otot={x.otot} className="block aspect-4/3 w-full" />
+                    ) : (
+                      <IlustrasiAlat alat={x.alat} className="aspect-4/3 w-full text-muted-foreground" />
+                    )}
+                  </span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{x.nama}</span>
-                    <span className="sys-text block text-[11px] text-muted-foreground">
+                    <span className="block text-[11px] text-muted-foreground tabular-nums">
                       {labelAlat(x.alat)} · {x.otot[0]?.persen}% {labelOtot(utama).toLowerCase()}
                     </span>
                   </span>

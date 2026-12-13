@@ -264,7 +264,7 @@ export default function KoreksiForm({
         {/* Video selalu ada di DOM supaya ref siap saat kamera dinyalakan. */}
         <div
           className={cn(
-            "relative overflow-hidden rounded-2xl border border-neon/30 bg-black shadow-[0_0_40px_-12px_var(--neon)]",
+            "relative overflow-hidden rounded-2xl border border-neon/30 bg-black",
             tahap === "jalan" || tahap === "memuat" ? "aspect-video" : "hidden",
           )}
         >
@@ -287,7 +287,7 @@ export default function KoreksiForm({
             <>
               <div className="absolute top-3 left-3 rounded-xl border border-neon/40 bg-black/65 px-3.5 py-2 backdrop-blur-sm">
                 <p className="sys-label text-[10px]">{tahan ? "Ditahan" : "Rep"}</p>
-                <p className="text-4xl leading-none font-bold text-neon tabular-nums text-glow">
+                <p className="text-4xl leading-none font-bold text-neon tabular-nums">
                   {tahan ? `${Math.floor(tes ? hud.detikBeruntun : hud.detik)}s` : hud.rep}
                 </p>
                 {tahan && tes && detik > 0 && (

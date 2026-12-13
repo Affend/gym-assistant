@@ -52,7 +52,7 @@ function KartuTes({
           <p className="text-xs leading-relaxed text-muted-foreground">{petunjuk}</p>
         </div>
         {hasil && (
-          <p className="sys-text flex shrink-0 items-center gap-1.5 text-lg font-semibold text-neon text-glow">
+          <p className="sys-text flex shrink-0 items-center gap-1.5 text-lg font-semibold text-neon">
             <CheckCircle2 className="size-4" />
             {hasil}
           </p>

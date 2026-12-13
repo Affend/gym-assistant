@@ -17,7 +17,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="space-y-2">
           <p className="sys-label">Sistem Leveling Latihan</p>
           <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-            Latihan terasa seperti <span className="text-gradient">naik level</span>.
+            Latihan terasa seperti <span className="text-neon">naik level</span>.
           </h1>
           <p className="text-muted-foreground">Setiap repetisi tercatat. Setiap hari dihitung.</p>
         </div>

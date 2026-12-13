@@ -45,7 +45,7 @@ function IndikatorTahap({ tahap }: { tahap: number }) {
             className={cn(
               "sys-text grid size-6 place-items-center rounded-full border text-[10px]",
               tahap > i + 1 && "border-neon bg-neon text-primary-foreground",
-              tahap === i + 1 && "border-neon text-neon shadow-[0_0_10px_var(--neon)]",
+              tahap === i + 1 && "border-neon text-neon",
               tahap < i + 1 && "border-input text-muted-foreground",
             )}
           >

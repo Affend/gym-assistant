@@ -32,7 +32,7 @@ function useAdaQuestAktif() {
 
 function TitikQuest({ className }: { className?: string }) {
   return (
-    <span className={cn("absolute size-1.5 rounded-full bg-gold shadow-[0_0_6px_var(--gold)]", className)} />
+    <span className={cn("absolute size-1.5 rounded-full bg-gold", className)} />
   );
 }
 
@@ -47,12 +47,12 @@ function ChipUser() {
       href="/profil"
       aria-current={aktif ? "page" : undefined}
       className={cn(
-        "flex items-center gap-2 rounded-full border bg-card/60 py-1 pr-3 pl-1 transition-colors hover:border-neon/40",
-        aktif ? "border-neon/60 shadow-[0_0_14px_-4px_var(--neon)]" : "border-border",
+        "flex items-center gap-2 rounded-sm border bg-card py-1 pr-3 pl-1 transition-colors hover:border-muted-foreground",
+        aktif ? "border-foreground" : "border-border",
       )}
       aria-label={`Profil ${me.nama}${status ? `, Level ${status.level}, Rank ${status.rank}` : ""}`}
     >
-      <span className="grid size-7 place-items-center rounded-full bg-linear-to-br from-neon to-violet text-xs font-bold text-primary-foreground">
+      <span className="grid size-7 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
         {me.nama.charAt(0).toUpperCase()}
       </span>
       {status && (
@@ -77,13 +77,13 @@ export function NavAtas() {
   const path = usePathname();
   const adaQuest = useAdaQuestAktif();
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between gap-4 px-4">
         <Link href="/" aria-label="Gym Assistant — halaman Status">
           <Logo ukuran="sm" className="sm:hidden" />
           <Logo className="hidden sm:inline-flex" />
         </Link>
-        <nav className="hidden items-center gap-1 rounded-full border border-border bg-card/50 p-1 md:flex" aria-label="Menu utama">
+        <nav className="hidden items-center gap-0.5 md:flex" aria-label="Menu utama">
           {MENU.map((m) => {
             const aktif = path === m.href;
             const Ikon = m.ikon;
@@ -93,14 +93,14 @@ export function NavAtas() {
                 href={m.href}
                 aria-current={aktif ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-colors",
-                  aktif ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  "relative flex items-center gap-1.5 rounded-sm px-3 py-2 text-sm transition-colors",
+                  aktif ? "text-foreground" : "text-muted-foreground hover:bg-card hover:text-foreground",
                 )}
               >
                 {aktif && (
                   <motion.span
                     layoutId="menu-aktif-atas"
-                    className="absolute inset-0 rounded-full bg-linear-to-r from-neon to-violet shadow-[0_0_18px_-4px_var(--neon)]"
+                    className="absolute inset-0 rounded-sm bg-muted shadow-[inset_0_-2px_0_var(--primary)]"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 )}
@@ -128,7 +128,7 @@ export function NavBawah() {
   return (
     <nav
       aria-label="Menu utama"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       <ul className="grid grid-cols-5">
         {MENU.map((m) => {
@@ -147,12 +147,12 @@ export function NavBawah() {
                 {aktif && (
                   <motion.span
                     layoutId="menu-aktif-bawah"
-                    className="absolute top-0 h-0.5 w-10 rounded-full bg-linear-to-r from-neon to-violet shadow-[0_0_10px_var(--neon)]"
+                    className="absolute top-0 h-0.5 w-10 rounded-full bg-primary"
                     transition={{ type: "spring", stiffness: 420, damping: 34 }}
                   />
                 )}
-                <span className={cn("grid h-7 w-11 place-items-center rounded-full transition-colors", aktif && "bg-neon/12")}>
-                  <Ikon className={cn("size-5", aktif && "drop-shadow-[0_0_6px_var(--neon)]")} />
+                <span className={cn("grid h-7 w-11 place-items-center rounded-sm transition-colors", aktif && "bg-muted")}>
+                  <Ikon className="size-5" />
                 </span>
                 {m.label}
                 {m.href === "/quest" && adaQuest && <TitikQuest className="top-2.5 left-[calc(50%+10px)]" />}

@@ -28,12 +28,14 @@ backend/             FastAPI
 frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/app/             halaman: login, register, awakening (onboarding)
   src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, gerakan (katalog), jadwal
-  src/components/      komponen UI; system/ = gaya jendela "Sistem" (panel, stat, rank, notifikasi XP)
+  src/components/      komponen UI (tema bergaya Carbon: abu-abu netral, satu aksen biru, font IBM Plex);
+                       system/ = panel, stat, rank, notifikasi XP
   src/components/buddy/ AI Buddy: tombol & jendela chat, saran per halaman, avatar
-  src/components/gerakan/ ilustrasi alat (SVG) & peta otot tubuh depan/belakang
+  src/components/gerakan/ peraga gerakan beranimasi, dialog "Lihat cara", ilustrasi alat & peta otot
   src/components/kamera/  layar koreksi form pakai kamera (MediaPipe, dimuat saat dibuka)
   src/lib/             klien API, hook data (TanStack Query), tipe data, stream chat (chat.ts)
   src/lib/pose/        aturan koreksi form: sudut sendi, hitung rep, pesan koreksi (tanpa DOM)
+  src/lib/peraga/      peraga gerakan: mesin manekin 2D (IK, animasi pose kunci) + data pose 52 gerakan
   scripts/siapkan-mediapipe.mjs  salin WebAssembly + unduh model pose (otomatis sebelum dev/build)
   src/proxy.ts         arahkan ke /login kalau belum login
 ```
@@ -138,10 +140,12 @@ Cutting diberi peringatan dan disarankan Bulking), lihat target kalori/protein, 
 maksimal & plank **pakai kamera** (rep dan detik dihitung otomatis; plank dicatat tahanan terlama tanpa
 putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → masuk aplikasi. Menu:
 - **Status** — Status Window (level, XP, rank, atribut, streak), quest hari ini, log XP
-- **Quest** — Quest Board: daily, penalti, Ujian Rank; lapor tugas pemulihan di rest day
+- **Quest** — Quest Board: daily, penalti, Ujian Rank; lapor tugas pemulihan di rest day. Tiap tugas latihan
+  punya gambar kecil + tombol **Lihat cara** (peraga animasi + ringkasan teknik)
 - **Latihan** — mulai sesi sesuai jadwal, catat set (rep × beban atau durasi), riwayat sesi
-- **Gerakan** — katalog 52 gerakan: ilustrasi alat, peta otot + perkiraan persen tiap otot, teknik,
-  kesalahan umum, dan tombol cek form pakai kamera
+- **Gerakan** — katalog 52 gerakan: **peraga beranimasi** tiap gerakan (manekin 2D buatan sendiri, otot
+  utama diwarnai biru, bisa dijeda / diputar 0,5×, gambar diam tiap fase), peta otot + perkiraan persen tiap
+  otot, teknik, kesalahan umum, dan tombol cek form pakai kamera. `/gerakan?g=<id>` langsung membuka detail
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
 - **Profil** (klik avatar di kanan atas) — fokus latihan & target harian, IMT dan berat normal untuk
   tinggimu, catat berat, ubah data tubuh, dan **ganti fokus latihan**. Sebelum ganti, Sistem menunjukkan

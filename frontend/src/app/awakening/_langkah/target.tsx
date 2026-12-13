@@ -36,7 +36,7 @@ export function LangkahTarget({ profil, onLanjut }: { profil: Profile; onLanjut:
             className="rounded-lg border border-border bg-input/10 p-3"
           >
             <p className="text-[11px] text-muted-foreground">{k.label}</p>
-            <p className="sys-text mt-1 text-xl font-semibold text-neon text-glow">
+            <p className="sys-text mt-1 text-xl font-semibold text-neon">
               {k.nilai} <span className="text-xs font-normal text-muted-foreground">{k.satuan}</span>
             </p>
           </motion.div>

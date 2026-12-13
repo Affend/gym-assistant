@@ -3,10 +3,12 @@
 import { cn } from "cn";
 import { BookOpen, Camera, Search } from "lucide-react";
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 
 import { GerbangApp } from "@/components/gerbang-app";
 import { IlustrasiAlat } from "@/components/gerakan/ilustrasi-alat";
+import { PeragaKartu, punyaPeraga } from "@/components/gerakan/peraga";
 import { didukungKamera, KoreksiForm } from "@/components/kamera";
 import { JudulHalaman } from "@/components/system/judul";
 import { MemuatSistem, PesanGalat } from "@/components/system/panel";
@@ -28,10 +30,10 @@ function Chip({ aktif, onClick, children }: { aktif: boolean; onClick: () => voi
       aria-pressed={aktif}
       onClick={onClick}
       className={cn(
-        "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+        "flex shrink-0 items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors",
         aktif
-          ? "border-neon bg-neon/15 text-neon shadow-[0_0_14px_-6px_var(--neon)]"
-          : "border-border bg-card/50 text-muted-foreground hover:text-foreground",
+          ? "border-foreground bg-foreground text-background"
+          : "border-border bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground",
       )}
     >
       {children}
@@ -40,6 +42,8 @@ function Chip({ aktif, onClick, children }: { aktif: boolean; onClick: () => voi
 }
 
 function KartuGerakan({ g, i, onPilih }: { g: Gerakan; i: number; onPilih: () => void }) {
+  // Peraga di kartu diam di pose sampul dan baru bergerak saat kartu disorot / difokus.
+  const [sorot, setSorot] = useState(false);
   return (
     <motion.li
       initial={{ opacity: 0, y: 8 }}
@@ -49,30 +53,40 @@ function KartuGerakan({ g, i, onPilih }: { g: Gerakan; i: number; onPilih: () =>
       <button
         type="button"
         onClick={onPilih}
-        className="group flex h-full w-full flex-col overflow-hidden rounded-xl border border-border bg-card/60 text-left transition-all hover:-translate-y-0.5 hover:border-neon/45 hover:shadow-[0_0_24px_-10px_var(--neon)]"
+        onMouseEnter={() => setSorot(true)}
+        onMouseLeave={() => setSorot(false)}
+        onFocus={() => setSorot(true)}
+        onBlur={() => setSorot(false)}
+        className="group flex h-full w-full flex-col overflow-hidden rounded-md border border-border bg-card text-left transition-colors hover:border-muted-foreground/70"
       >
-        <span className="relative grid h-24 place-items-center bg-linear-to-br from-neon/8 to-violet/12">
-          <IlustrasiAlat alat={g.alat} className="h-16 w-24 transition-transform group-hover:scale-105" />
+        <span className="relative block border-b border-border bg-(--peraga-latar)">
+          {punyaPeraga(g.nama) ? (
+            <PeragaKartu nama={g.nama} otot={g.otot} aktif={sorot} className="block aspect-4/3 w-full" />
+          ) : (
+            <span className="grid aspect-4/3 place-items-center text-muted-foreground">
+              <IlustrasiAlat alat={g.alat} className="h-16 w-24" />
+            </span>
+          )}
           {didukungKamera(g.nama) && (
             <span
-              className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-black/40 text-neon"
+              className="absolute top-2 right-2 grid size-6 place-items-center rounded-sm bg-background/80 text-neon"
               title="Bisa dicek pakai kamera"
             >
               <Camera className="size-3.5" />
             </span>
           )}
           {!g.utama && (
-            <span className="sys-text absolute top-2 left-2 rounded-full bg-violet/25 px-2 py-0.5 text-[10px] text-violet">
+            <span className="absolute top-2 left-2 rounded-sm bg-background/80 px-1.5 py-0.5 text-[10px] text-muted-foreground">
               variasi
             </span>
           )}
         </span>
         <span className="flex flex-1 flex-col gap-1 p-3">
           <span className="text-sm leading-snug font-semibold">{g.nama}</span>
-          <span className="sys-text text-[11px] text-muted-foreground">
+          <span className="text-[11px] text-muted-foreground">
             {namaSplit(g.kategori)} · {labelAlat(g.alat)}
           </span>
-          <span className="mt-auto pt-1.5 text-[11px] text-foreground/80">
+          <span className="mt-auto pt-1.5 text-[11px] text-foreground/80 tabular-nums">
             {g.otot
               .slice(0, 2)
               .map((o) => `${labelOtot(o.otot)} ${o.persen}%`)
@@ -86,9 +100,11 @@ function KartuGerakan({ g, i, onPilih }: { g: Gerakan; i: number; onPilih: () =>
 
 function IsiKatalog() {
   const gerakan = useDaftarGerakan();
+  const params = useSearchParams();
   const [cari, setCari] = useState("");
   const [filter, setFilter] = useState(SEMUA);
-  const [dipilih, setDipilih] = useState<number | null>(null);
+  // `/gerakan?g=<id>` langsung membuka detail (dipakai tombol "Buka di katalog" di Quest).
+  const [dipilih, setDipilih] = useState<number | null>(() => Number(params.get("g")) || null);
   const [kamera, setKamera] = useState<string | null>(null);
 
   const semua = gerakan.data ?? [];
@@ -102,6 +118,7 @@ function IsiKatalog() {
 
   const pilih = (id: number | null) => {
     setDipilih(id);
+    window.history.replaceState(null, "", id ? `/gerakan?g=${id}` : "/gerakan");
     window.scrollTo({ top: 0 });
   };
 
@@ -153,7 +170,7 @@ function IsiKatalog() {
           {gerakan.isPending && <MemuatSistem pesan="Memuat katalog gerakan..." />}
           <PesanGalat>{gerakan.error?.message}</PesanGalat>
           {gerakan.data && (
-            <p className="sys-text text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {tampil.length} dari {semua.length} gerakan
             </p>
           )}
@@ -175,7 +192,9 @@ function IsiKatalog() {
 export default function GerakanPage() {
   return (
     <GerbangApp>
-      <IsiKatalog />
+      <Suspense fallback={<MemuatSistem pesan="Memuat katalog gerakan..." />}>
+        <IsiKatalog />
+      </Suspense>
     </GerbangApp>
   );
 }

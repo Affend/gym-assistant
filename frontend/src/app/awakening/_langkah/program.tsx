@@ -61,7 +61,7 @@ export function LangkahProgram({
                 className={cn(
                   "w-full rounded-lg border p-3 text-left transition-colors",
                   pilihan === kunci
-                    ? "border-neon bg-neon/10 shadow-[0_0_16px_-6px_var(--neon)]"
+                    ? "border-neon bg-neon/10"
                     : "border-input bg-input/10 hover:border-neon/50",
                 )}
               >

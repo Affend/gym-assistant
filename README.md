@@ -261,6 +261,59 @@ $env:CHAT_MODE="demo"; python chatbot.py      # tanpa Ollama: tampilkan fakta ya
 
 Mode offline: kosongkan `DATABASE_URL` di `.env` — data diambil dari `app/data/seed_data.py` (login & profil tidak bisa dipakai).
 
+## Deploy ke Vercel (beta)
+
+`vercel.json` di folder utama mendefinisikan dua service dalam satu project: `frontend` (Next.js) melayani
+semua halaman, `backend` (FastAPI) melayani `/api/*` (awalan `/api` dibuang sebelum sampai ke FastAPI).
+Keduanya satu domain, jadi cookie login langsung jalan tanpa CORS. Database tetap Supabase.
+
+Model **gymbot tetap jalan di laptop** (Ollama) — Vercel tidak punya GPU. Backend di Vercel memanggilnya
+lewat tunnel, dijaga kunci oleh `ai/gerbang_ollama.py`. Selama beta, laptop harus menyala dan tiga hal
+ini berjalan: Ollama, gerbang, dan tunnel.
+
+### 1. Buat project di Vercel
+
+Push repo ke GitHub → di Vercel pilih **Add New → Project** → import repo ini. Konfigurasi service dibaca
+otomatis dari `vercel.json`.
+
+### 2. Isi Environment Variables (Project → Settings → Environment Variables)
+
+| Nama | Isi |
+|---|---|
+| `DATABASE_URL` | URI Supabase, sebaiknya **Transaction pooler** (port 6543) |
+| `JWT_SECRET` | kunci acak ≥ 32 karakter (boleh sama dengan `backend/.env`) |
+| `COOKIE_SECURE` | `true` |
+| `OLLAMA_URL` | alamat tunnel, mis. `https://xxxx.trycloudflare.com` |
+| `OLLAMA_API_KEY` | kunci acak — **sama persis** dengan yang dipakai gerbang di laptop |
+| `OLLAMA_MODEL` | `gymbot` |
+| `OLLAMA_EMBED_MODEL` | `qwen3-embedding:0.6b` (kosongkan untuk pencarian kata kunci saja) |
+
+Buat kunci acak dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Setelah env var
+diubah, deploy ulang (Deployments → ⋯ → Redeploy) supaya nilainya terpakai.
+
+### 3. Buka gymbot di laptop
+
+Pasang [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
+sekali saja (`winget install --id Cloudflare.cloudflared`). Lalu, dengan Ollama sudah jalan:
+
+```powershell
+# Terminal 1 — gerbang berkunci di 127.0.0.1:11435
+$env:OLLAMA_API_KEY = "<kunci yang sama dengan di Vercel>"
+npm run gerbang-ai
+```
+
+```powershell
+# Terminal 2 — tunnel publik ke gerbang (BUKAN langsung ke Ollama 11434)
+cloudflared tunnel --url http://127.0.0.1:11435
+```
+
+cloudflared menampilkan alamat `https://....trycloudflare.com` — isi ke `OLLAMA_URL` di Vercel lalu
+redeploy. Alamat quick tunnel **berganti tiap cloudflared dijalankan ulang**; untuk alamat tetap, buat
+*named tunnel* di akun Cloudflare (butuh domain sendiri).
+
+Kalau laptop mati, aplikasi tetap bisa dipakai — hanya AI Buddy (dan quest susunan AI) yang menampilkan
+pesan bahwa AI tidak bisa dihubungi.
+
 ## Tes
 
 Butuh database Postgres KHUSUS tes (isinya dihapus tiap tes; nama database wajib mengandung "test").

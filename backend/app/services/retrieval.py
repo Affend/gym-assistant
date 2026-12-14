@@ -123,6 +123,7 @@ def embed(texts: list[str]) -> list[list[float]]:
     r = requests.post(
         f"{s.ollama_url}/api/embed",
         json={"model": s.ollama_embed_model, "input": texts},
+        headers=s.ollama_headers,
         timeout=120,
     )
     r.raise_for_status()

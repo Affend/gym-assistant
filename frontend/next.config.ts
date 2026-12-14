@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
+    // Di Vercel, /api/* sudah diarahkan ke service backend oleh vercel.json (sebelum sampai ke Next.js).
+    if (process.env.VERCEL) return [];
     return [{ source: "/api/:path*", destination: `${BACKEND_URL}/:path*` }];
   },
 };

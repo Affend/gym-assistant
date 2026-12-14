@@ -13,6 +13,13 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 ROOT_DIR = BACKEND_DIR.parent
 
 
+def _folder_ai() -> Path:
+    """Folder ai/ (Modelfile & contoh percakapan). Saat deploy ke Vercel hanya isi folder backend
+    yang ikut, jadi skrip build (scripts/salin_ai.py) menyalinnya ke backend/ai."""
+    asli = ROOT_DIR / "ai"
+    return asli if (asli / "Modelfile").exists() else BACKEND_DIR / "ai"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
@@ -25,6 +32,9 @@ class Settings(BaseSettings):
     database_url: str | None = None
 
     ollama_url: str = "http://127.0.0.1:11434"
+    # Opsional: dikirim sebagai "Authorization: Bearer ..." — untuk Ollama di server lain yang
+    # dilindungi kunci (reverse proxy / tunnel), mis. saat backend jalan di Vercel.
+    ollama_api_key: str | None = None
     ollama_model: str = "gymbot"
     # Model embedding untuk pencarian makna (kosongkan untuk pakai kata kunci saja).
     ollama_embed_model: str = "qwen3-embedding:0.6b"
@@ -32,9 +42,9 @@ class Settings(BaseSettings):
     chat_history_limit: int = 10
 
     # Modelfile adalah satu-satunya sumber kepribadian Buddy (blok SYSTEM).
-    modelfile_path: Path = ROOT_DIR / "ai" / "Modelfile"
+    modelfile_path: Path = _folder_ai() / "Modelfile"
     # Contoh percakapan; baris dengan "fewshot": true ikut dikirim sebagai contoh gaya jawaban.
-    training_data_path: Path = ROOT_DIR / "ai" / "training_data.jsonl"
+    training_data_path: Path = _folder_ai() / "training_data.jsonl"
 
     # --- Auth ---
     # Kunci rahasia untuk menandatangani token login (minimal 32 karakter).
@@ -52,6 +62,10 @@ class Settings(BaseSettings):
         if v is None:
             return None
         return v.strip() or None
+
+    @property
+    def ollama_headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.ollama_api_key}"} if self.ollama_api_key else {}
 
     @property
     def sqlalchemy_url(self) -> str | None:

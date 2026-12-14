@@ -18,3 +18,7 @@ node_modules/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Salinan ai/ untuk build Vercel (sumber aslinya ai/)
+backend/ai/
+.vercel

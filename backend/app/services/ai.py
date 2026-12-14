@@ -24,7 +24,9 @@ _HURUF_NYASAR = re.compile(r"[⺀-鿿가-힯豈-﫿＀-￯]")
 def _post(payload: dict, *, stream: bool) -> requests.Response:
     s = get_settings()
     try:
-        r = requests.post(f"{s.ollama_url}/api/chat", json=payload, stream=stream, timeout=(5, 120))
+        r = requests.post(
+            f"{s.ollama_url}/api/chat", json=payload, headers=s.ollama_headers, stream=stream, timeout=(5, 120)
+        )
     except requests.ConnectionError as e:
         raise OllamaError(
             f"Ollama tidak bisa dihubungi di {s.ollama_url}. "

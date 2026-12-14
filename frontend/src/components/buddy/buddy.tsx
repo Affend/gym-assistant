@@ -547,7 +547,7 @@ function Masukan({
           maxLength={BATAS_PESAN}
           placeholder="Tanya apa aja soal latihan & nutrisi..."
           aria-label="Pesan untuk Buddy"
-          className="max-h-33 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-sm outline-none placeholder:text-muted-foreground"
+          className="max-h-33 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
           onChange={(e) => {
             setTeks(e.target.value);
             sesuaikanTinggi();

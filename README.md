@@ -157,9 +157,16 @@ putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → ma
 Body Contest) tidak disarankan; IMT tinggi sebaliknya. Perkembangan dinilai dari timbangan pertama
 sejak program dimulai (`user_profiles.program_mulai`): berubah ≥0,5 kg searah program = berkembang.
 
-**Cek form pakai kamera** (16 gerakan: Squat, Goblet Squat, Lunges, Push Up, Plank, Side Plank,
-Deadlift, Romanian Deadlift, Hip Thrust, Barbell/Hammer Curl, Overhead/Dumbbell Shoulder Press,
-Lateral Raise, Front Raise, Overhead Tricep Extension) — dari katalog atau form catat set di Latihan.
+**Cek form pakai kamera** (18 gerakan: Squat, Goblet Squat, Lunges, Push Up, Plank, Side Plank,
+Deadlift, Romanian Deadlift, Hip Thrust, Bench Press, Dumbbell Bench Press, Barbell/Hammer Curl,
+Overhead/Dumbbell Shoulder Press, Lateral Raise, Front Raise, Overhead Tricep Extension) — dari katalog
+atau form catat set di Latihan. Deadlift menjaga punggung bawah: punggung membulat (perkiraan dari
+telinga–bahu–pinggul), pinggul naik duluan, bar menjauh dari kaki, dan melenting di atas. Bench press
+mengecek kedalaman, titik sentuh bar (dada bawah), bokong tetap di bench, dan kaki menapak; lengkung
+punggung bawah (arch) tidak terlihat kamera, jadi diajarkan lewat peraga dan teks teknik.
+Video kamera tampil duluan; file deteksi pose (±21 MB) diunduh di belakang dengan progres, disimpan
+di memori selama tab terbuka, dan di-cache browser 7 hari. iPhone/iPad memakai mode CPU (mode GPU
+MediaPipe sering macet di Safari iOS).
 MediaPipe Pose mendeteksi 33 titik tubuh langsung di browser (video tidak dikirim ke server), lalu
 aturan di `src/lib/pose/aturan.ts` menghitung rep dari sudut sendi dan memberi koreksi (mis. "Turun
 lebih dalam", "Dada lebih tegak", "Pinggul turun"), bisa dibacakan suara. Gerakan tahan (plank)

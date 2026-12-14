@@ -22,7 +22,12 @@ import {
 } from "@/lib/pose/aturan";
 
 const MODEL = "/mediapipe/pose_landmarker_lite.task";
-const WASM = "/mediapipe/wasm";
+const WASM_JS = "/mediapipe/wasm/vision_wasm_internal.js";
+const WASM_BIN = "/mediapipe/wasm/vision_wasm_internal.wasm";
+/** Perkiraan ukuran kalau server tidak mengirim Content-Length (byte). */
+const PERKIRAAN = { wasm: 15_000_000, model: 5_800_000 };
+/** Unduhan dianggap macet kalau tidak ada data masuk selama ini. */
+const BATAS_MACET_MS = 45_000;
 const WARNA = { garis: "#38d6f5", salah: "#ff7a7a", sendi: "#f5c542" };
 const SENDI_KIRI = [11, 13, 15, 23, 25, 27];
 const SENDI_KANAN = [12, 14, 16, 24, 26, 28];
@@ -30,6 +35,62 @@ const SENDI_KANAN = [12, 14, 16, 24, 26, 28];
 export type HasilKamera = { rep: number } | { detik: number };
 
 type Tahap = "siap" | "memuat" | "jalan" | "selesai" | "galat";
+
+// File deteksi pose disimpan di memori selama tab terbuka: buka-tutup kamera tidak mengunduh ulang.
+let wasmUrl: string | null = null;
+let modelBytes: Uint8Array | null = null;
+
+type Progres = { dapat: number; total: number };
+
+/** Unduh file sambil melaporkan progres; gagal kalau tidak ada data masuk selama BATAS_MACET_MS. */
+async function unduh(url: string, perkiraan: number, lapor: (p: Progres) => void): Promise<Uint8Array<ArrayBuffer>> {
+  const ctrl = new AbortController();
+  let macet = setTimeout(() => ctrl.abort(), BATAS_MACET_MS);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+    const total = Number(r.headers.get("content-length")) || perkiraan;
+    const baca = r.body.getReader();
+    const potong: Uint8Array[] = [];
+    let dapat = 0;
+    for (;;) {
+      const { done, value } = await baca.read();
+      if (done) break;
+      clearTimeout(macet);
+      macet = setTimeout(() => ctrl.abort(), BATAS_MACET_MS);
+      potong.push(value);
+      dapat += value.length;
+      lapor({ dapat, total: Math.max(total, dapat) });
+    }
+    const hasil = new Uint8Array(dapat);
+    let i = 0;
+    for (const b of potong) {
+      hasil.set(b, i);
+      i += b.length;
+    }
+    return hasil;
+  } catch (e) {
+    if (ctrl.signal.aborted) throw new Error("koneksi terlalu lambat atau terputus");
+    throw e;
+  } finally {
+    clearTimeout(macet);
+  }
+}
+
+/** iPhone/iPad (termasuk iPad yang mengaku Mac). Delegasi GPU MediaPipe di Safari iOS sering macet. */
+function perangkatIOS(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function denganBatasWaktu<T>(janji: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    janji,
+    new Promise<T>((_, tolak) => setTimeout(() => tolak(new Error("waktu habis")), ms)),
+  ]);
+}
+
+const mb = (b: number) => (b / 1_000_000).toLocaleString("id-ID", { maximumFractionDigits: 1 });
 
 function pesanGalat(e: unknown): string {
   const nama = e instanceof DOMException ? e.name : "";
@@ -107,10 +168,17 @@ export default function KoreksiForm({
   const [hud, setHud] = useState<Keadaan | null>(null);
   const [suara, setSuara] = useState(true);
   const [depan, setDepan] = useState(true); // kamera depan (selfie) = tampilan dicerminkan
+  /** Progres unduhan file deteksi pose; null = sudah siap (atau belum mulai). */
+  const [muat, setMuat] = useState<Progres | null>(null);
+  const [poseSiap, setPoseSiap] = useState(false);
+  /** Rasio lebar/tinggi video kamera (HP tegak biasanya < 1). */
+  const [rasio, setRasio] = useState(16 / 9);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const kanvasRef = useRef<HTMLCanvasElement>(null);
   const landmarker = useRef<PoseLandmarker | null>(null);
+  const janjiModel = useRef<Promise<PoseLandmarker> | null>(null);
+  const putaranKe = useRef(0); // naik tiap mulai() supaya putaran lama berhenti
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef(0);
   const suaraRef = useRef(suara);
@@ -120,6 +188,7 @@ export default function KoreksiForm({
   }, [suara]);
 
   const matikanKamera = () => {
+    putaranKe.current++;
     cancelAnimationFrame(raf.current);
     stream.current?.getTracks().forEach((t) => t.stop());
     stream.current = null;
@@ -150,21 +219,58 @@ export default function KoreksiForm({
     };
   }, []);
 
-  async function siapkanModel() {
-    if (landmarker.current) return landmarker.current;
-    const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
-    const fileset = await FilesetResolver.forVisionTasks(WASM);
-    const opsi = (delegate: "GPU" | "CPU") => ({
-      baseOptions: { modelAssetPath: MODEL, delegate },
-      runningMode: "VIDEO" as const,
-      numPoses: 1,
+  function siapkanModel(): Promise<PoseLandmarker> {
+    if (landmarker.current) return Promise.resolve(landmarker.current);
+    janjiModel.current ??= (async () => {
+      const ukur = { wasm: { dapat: 0, total: PERKIRAAN.wasm }, model: { dapat: 0, total: PERKIRAAN.model } };
+      const lapor = () =>
+        setMuat({ dapat: ukur.wasm.dapat + ukur.model.dapat, total: ukur.wasm.total + ukur.model.total });
+      if (!wasmUrl || !modelBytes) {
+        lapor();
+        const [wasm, model] = await Promise.all([
+          wasmUrl
+            ? null
+            : unduh(WASM_BIN, PERKIRAAN.wasm, (p) => {
+                ukur.wasm = p;
+                lapor();
+              }),
+          modelBytes
+            ? null
+            : unduh(MODEL, PERKIRAAN.model, (p) => {
+                ukur.model = p;
+                lapor();
+              }),
+        ]);
+        if (wasm) wasmUrl = URL.createObjectURL(new Blob([wasm], { type: "application/wasm" }));
+        if (model) modelBytes = model;
+      }
+      const { PoseLandmarker } = await import("@mediapipe/tasks-vision");
+      const fileset = { wasmLoaderPath: WASM_JS, wasmBinaryPath: wasmUrl! };
+      const opsi = (delegate: "GPU" | "CPU") => ({
+        // Salinan, karena MediaPipe bisa mengambil alih buffer yang diberikan.
+        baseOptions: { modelAssetBuffer: modelBytes!.slice(), delegate },
+        runningMode: "VIDEO" as const,
+        numPoses: 1,
+      });
+      let lm: PoseLandmarker;
+      if (perangkatIOS()) {
+        lm = await PoseLandmarker.createFromOptions(fileset, opsi("CPU"));
+      } else {
+        try {
+          // GPU kadang tidak pernah selesai (driver/WebGL bermasalah) — jangan tunggu selamanya.
+          lm = await denganBatasWaktu(PoseLandmarker.createFromOptions(fileset, opsi("GPU")), 20_000);
+        } catch {
+          lm = await PoseLandmarker.createFromOptions(fileset, opsi("CPU"));
+        }
+      }
+      landmarker.current = lm;
+      return lm;
+    })();
+    // Kalau gagal, percobaan berikutnya boleh mengulang dari awal.
+    janjiModel.current.catch(() => {
+      janjiModel.current = null;
     });
-    try {
-      landmarker.current = await PoseLandmarker.createFromOptions(fileset, opsi("GPU"));
-    } catch {
-      landmarker.current = await PoseLandmarker.createFromOptions(fileset, opsi("CPU"));
-    }
-    return landmarker.current;
+    return janjiModel.current;
   }
 
   async function mulai(kameraDepan = depan) {
@@ -174,28 +280,43 @@ export default function KoreksiForm({
       return;
     }
     matikanKamera();
+    const ke = ++putaranKe.current;
     setTahap("memuat");
     setHud(null);
+    // Unduhan model dimulai bersamaan, tapi kamera tidak menunggunya: video tampil duluan.
+    const model = siapkanModel();
+    model.catch(() => {});
     try {
-      const [media, lm] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({
-          video: { facingMode: kameraDepan ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        }),
-        siapkanModel(),
-      ]);
+      // Dipanggil langsung dari klik (Safari iOS hanya mengizinkan kamera dari aksi user).
+      const media = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: kameraDepan ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      if (ke !== putaranKe.current) {
+        media.getTracks().forEach((t) => t.stop());
+        return;
+      }
       stream.current = media;
       const video = videoRef.current!;
       video.srcObject = media;
+      video.onloadedmetadata = () => {
+        if (video.videoWidth && video.videoHeight) setRasio(video.videoWidth / video.videoHeight);
+      };
       await video.play();
+      setTahap("jalan");
+
+      const lm = await model;
+      if (ke !== putaranKe.current) return;
+      setMuat(null);
+      setPoseSiap(true);
 
       const penghitung = buatPenghitung(aturan);
       let waktuVideo = -1;
       let idMasukan = 0;
       let terakhirHud = 0;
-      setTahap("jalan");
 
       const putaran = () => {
+        if (ke !== putaranKe.current) return;
         raf.current = requestAnimationFrame(putaran);
         if (video.readyState < 2 || video.currentTime === waktuVideo || !video.videoWidth) return;
         waktuVideo = video.currentTime;
@@ -215,7 +336,9 @@ export default function KoreksiForm({
       };
       putaran();
     } catch (e) {
+      if (ke !== putaranKe.current) return;
       matikanKamera();
+      setMuat(null);
       setGalat(pesanGalat(e));
       setTahap("galat");
     }
@@ -246,9 +369,9 @@ export default function KoreksiForm({
       role="dialog"
       aria-modal="true"
       aria-labelledby="judul-kamera"
-      className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-background/95 backdrop-blur-md"
+      className="fixed inset-0 z-[60] flex flex-col overflow-y-auto overscroll-contain bg-background/95 backdrop-blur-md"
     >
-      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-4 py-4 sm:py-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-4 sm:px-4 sm:py-6">
         <header className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="sys-label">{tes ? "Uji kemampuan · kamera" : "Koreksi form · kamera"}</p>
@@ -264,9 +387,11 @@ export default function KoreksiForm({
         {/* Video selalu ada di DOM supaya ref siap saat kamera dinyalakan. */}
         <div
           className={cn(
-            "relative overflow-hidden rounded-2xl border border-neon/30 bg-black",
-            tahap === "jalan" || tahap === "memuat" ? "aspect-video" : "hidden",
+            "relative mx-auto overflow-hidden rounded-lg border border-border bg-black",
+            tahap === "jalan" || tahap === "memuat" ? "block" : "hidden",
           )}
+          // Ikuti bentuk video (HP tegak = potret), tapi jangan lebih tinggi dari layar.
+          style={{ aspectRatio: rasio, width: `min(100%, calc(66dvh * ${rasio}))` }}
         >
           <video
             ref={videoRef}
@@ -278,12 +403,40 @@ export default function KoreksiForm({
             ref={kanvasRef}
             className={cn("absolute inset-0 h-full w-full object-contain", depan && "-scale-x-100")}
           />
-          {tahap === "memuat" && (
-            <div className="absolute inset-0 grid place-items-center bg-black/60">
-              <p className="sys-text animate-pulse text-sm text-neon">Menyalakan kamera & memuat deteksi pose...</p>
+          {(tahap === "memuat" || (tahap === "jalan" && !poseSiap)) && (
+            <div className="absolute inset-0 grid place-items-center bg-black/60 p-4">
+              <div className="w-full max-w-xs space-y-2 text-center">
+                <p className="text-sm font-semibold">
+                  {tahap === "memuat" ? "Menyalakan kamera..." : "Memuat deteksi pose..."}
+                </p>
+                {muat && (
+                  <>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-white/15"
+                      role="progressbar"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={Math.round((muat.dapat / muat.total) * 100)}
+                    >
+                      <div
+                        className="h-full bg-primary transition-[width]"
+                        style={{ width: `${Math.min(100, (muat.dapat / muat.total) * 100)}%` }}
+                      />
+                    </div>
+                    <p className="sys-text text-xs text-muted-foreground">
+                      {muat.dapat >= muat.total
+                        ? "Menyiapkan..."
+                        : `${Math.round((muat.dapat / muat.total) * 100)}% · ${mb(muat.dapat)} / ${mb(muat.total)} MB`}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Hanya sekali per kunjungan. Pakai Wi-Fi supaya lebih cepat.
+                    </p>
+                  </>
+                )}
+              </div>
             </div>
           )}
-          {tahap === "jalan" && hud && (
+          {tahap === "jalan" && poseSiap && hud && (
             <>
               <div className="absolute top-3 left-3 rounded-xl border border-neon/40 bg-black/65 px-3.5 py-2 backdrop-blur-sm">
                 <p className="sys-label text-[10px]">{tahan ? "Ditahan" : "Rep"}</p>

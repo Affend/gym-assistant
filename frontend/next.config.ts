@@ -15,6 +15,16 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async headers() {
+    // File MediaPipe (±21 MB) jarang berubah: simpan lama di cache browser supaya kamera
+    // tidak mengunduh ulang tiap dibuka (versinya dipatok di package.json).
+    return [
+      {
+        source: "/mediapipe/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+      },
+    ];
+  },
   async rewrites() {
     // Di Vercel, /api/* sudah diarahkan ke service backend oleh vercel.json (sebelum sampai ke Next.js).
     if (process.env.VERCEL) return [];

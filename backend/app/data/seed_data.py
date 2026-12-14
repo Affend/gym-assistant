@@ -170,11 +170,18 @@ TEKNIK = {
     # --- dada ---
     "Bench Press": (
         "Dorong barbel ke atas sambil berbaring telentang di bench datar; melatih dada, bahu depan, dan trisep. "
-        "Berbaring dengan mata tepat di bawah bar, kaki menapak rata di lantai. Tarik kedua bahu ke belakang dan ke "
-        "bawah sampai dada membusung; bokong dan punggung atas tetap menempel bench. Genggam bar sedikit "
-        "lebih lebar dari bahu, pergelangan lurus. Tarik napas, turunkan bar pelan dan terkendali ke dada bawah (sekitar "
-        "garis puting) dengan siku 45-70 derajat dari badan, lalu dorong naik sambil buang napas sampai lengan lurus. "
-        "Kesalahan umum: bar dipantulkan di dada, bokong terangkat, siku melebar 90 derajat, beban berat tanpa spotter."
+        "KUNCI supaya dada kena penuh: punggung bawah DILENGKUNGKAN ke atas (arch) sampai dada naik, tulang belikat "
+        "ditarik ke belakang-bawah, bokong tetap menempel bench — punggung bawah TIDAK rata/netral di gerakan ini. "
+        "Berbaring dengan mata tepat di bawah bar, genggam bar sedikit lebih lebar dari bahu, pergelangan lurus. "
+        "Tarik tulang belikat ke belakang dan ke bawah lalu tekan ke bench, kemudian lengkungkan punggung bawah "
+        "(arch) secukupnya sampai dada naik — dengan begitu dada yang menerima beban penuh, bahu lebih aman, dan "
+        "jarak dorong lebih pendek. Arch datang dari punggung bawah dan dada, bukan dari mengangkat pinggul: bokong, "
+        "punggung atas, dan kepala tetap menempel bench, telapak kaki menapak kuat di lantai dan ikut mendorong (leg "
+        "drive). Tarik napas, turunkan bar pelan dan terkendali ke dada bawah (sekitar garis puting) dengan siku 45-70 "
+        "derajat dari badan, lalu dorong naik sambil buang napas sampai lengan lurus, tanpa melepas arch. "
+        "Kesalahan umum: punggung rata dan bahu maju sehingga bahu depan yang bekerja, bokong terangkat dari bench, "
+        "bar dipantulkan di dada, siku melebar 90 derajat, beban berat tanpa spotter. Kalau punggung bawah sakit, "
+        "kurangi arch — cukup sampai dada naik, tidak perlu ekstrem."
     ),
     "Incline Dumbbell Press": (
         "Dorong dumbbell ke atas sambil bersandar di bench miring; menekankan dada atas, bahu depan, dan trisep. "
@@ -202,11 +209,17 @@ TEKNIK = {
     # --- punggung ---
     "Deadlift": (
         "Angkat barbel dari lantai sampai berdiri tegak; melatih punggung bawah, bokong, paha belakang, dan genggaman. "
-        "Berdiri dengan bar di atas tengah telapak kaki, kaki selebar pinggul. Tekuk pinggul dan lutut, genggam bar tepat "
-        "di luar lutut. Punggung netral (tidak membungkuk), dada naik, tarik napas dalam dan kencangkan perut. Dorong "
-        "lantai dengan kaki sambil meluruskan pinggul dan lutut bersamaan, bar tetap menempel tulang kering dan paha. "
-        "Di atas berdiri tegak tanpa melengkung ke belakang, lalu turunkan dengan mendorong pinggul ke belakang. "
-        "Kesalahan umum: punggung membulat, bar menjauh dari badan, bar disentak dari lantai, pinggul naik duluan."
+        "KUNCI keamanan: punggung bawah NETRAL (tidak membulat, tidak melenting) dari lantai sampai berdiri — ini "
+        "bagian paling rawan, jadi atur posisinya sebelum bar terangkat. Berdiri dengan bar di atas "
+        "tengah telapak kaki, kaki selebar pinggul, tekuk pinggul dan lutut lalu genggam bar tepat di luar lutut. Kunci "
+        "punggung bawah dalam posisi netral — lengkung alaminya dipertahankan, tidak membulat dan tidak melenting: dada "
+        "naik, tarik napas dalam ke perut lalu kencangkan seperti mau dipukul (bracing), tarik bahu ke bawah seperti "
+        "menjepit ketiak supaya bar menempel badan. Dorong lantai dengan kaki, dada dan pinggul naik bersamaan, bar tetap "
+        "menempel tulang kering dan paha. Di atas cukup berdiri tegak dengan bokong dikencangkan, jangan melenting ke "
+        "belakang. Turunkan dengan mendorong pinggul ke belakang sambil tetap menjaga punggung bawah netral. "
+        "Kesalahan umum: punggung bawah membulat (paling berbahaya — kalau mulai membulat, beban terlalu berat, kurangi), "
+        "pinggul naik duluan sehingga punggung bawah jadi tuas, bar menjauh dari badan, bar disentak dari lantai, "
+        "melenting berlebihan di atas."
     ),
     "Lat Pulldown": (
         "Tarik bar dari atas ke dada di mesin cable sambil duduk; melatih otot punggung lebar (lats) dan bisep. "

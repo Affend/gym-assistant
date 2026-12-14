@@ -190,10 +190,11 @@ function benchPress(alat: Alat): Peraga {
   return {
     tampak: "samping",
     alat: [...bangkuDatar, alat],
+    // Punggung bawah melengkung (arch) dan dada terangkat; bokong & punggung atas tetap di bench.
     langkah: rep(
-      telentang((b) => geser(b, 2, -41)),
-      "Dorong ke atas sampai lengan lurus · buang napas",
-      telentang((b) => geser(b, 8, -10)),
+      telentang((b) => geser(b, 2, -41), { lengkung: 8 }),
+      "Bahu ditarik ke bawah, punggung bawah melengkung, dada naik · dorong sampai lengan lurus · buang napas",
+      telentang((b) => geser(b, 8, -13), { lengkung: 8 }),
       "Turunkan pelan ke dada bawah, siku ±45° dari badan · tarik napas",
       { a: 1, b: 1.6 },
     ),

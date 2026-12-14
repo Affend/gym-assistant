@@ -46,6 +46,11 @@ export type Pose = {
    * gambar (mis. tangan memegang bar di punggung saat back squat).
    */
   sikuBalik?: boolean;
+  /**
+   * Tampak samping: badan melengkung ke arah dada (satuan gambar, diukur di tengah badan).
+   * Dipakai untuk arch punggung bawah saat bench press. 0 = punggung lurus/netral.
+   */
+  lengkung?: number;
 };
 
 export type Langkah = {
@@ -176,6 +181,8 @@ export type Rangka = {
   a: Titik;
   pinggulPusat: Titik;
   bahuPusat: Titik;
+  /** Titik tengah badan (bergeser ke arah dada kalau badan melengkung). */
+  tengahBadan: Titik;
   kepala: Titik;
   bahu: Pasang<Titik>;
   siku: Pasang<Titik>;
@@ -257,6 +264,7 @@ export function susun(p: Pose, tampak: Peraga["tampak"]): Rangka {
     a,
     pinggulPusat,
     bahuPusat: bahuAsli,
+    tengahBadan: tambah(tengah(pinggulPusat, bahuAsli), kali(a, tampak === "samping" ? (p.lengkung ?? 0) : 0)),
     kepala,
     bahu,
     siku: [lengan[0].sendi, lengan[1].sendi],
@@ -316,6 +324,7 @@ export function campur(a: Pose, b: Pose, f: number, tampak: Peraga["tampak"]): P
     lututAtas: a.lututAtas || b.lututAtas,
     bahuNaik: lerp(a.bahuNaik ?? 0, b.bahuNaik ?? 0, f),
     sikuBalik: f < 0.5 ? a.sikuBalik : b.sikuBalik,
+    lengkung: lerp(a.lengkung ?? 0, b.lengkung ?? 0, f),
   };
 }
 
@@ -588,9 +597,19 @@ export function adegan(p: Peraga, pose: Pose, sorot: readonly string[] = []): Be
     lengan(1, "tubuhJauh", "sorotJauh");
     tungkai(1, "tubuhJauh", "sorotJauh");
     lapis("tengah");
-    ruas(out, r.pinggulPusat, r.bahuPusat, TEBAL.badan, "tubuh");
-    for (const s of sorotan)
-      if (s.ruas === "badan") sorotRuas(out, r.pinggulPusat, r.bahuPusat, TEBAL.badan, r.a, s, "sorot", p.tampak);
+    // Badan = dua ruas lewat titik tengah, supaya bisa melengkung (arch); lurus kalau lengkung 0.
+    ruas(out, r.pinggulPusat, r.tengahBadan, TEBAL.badan, "tubuh");
+    ruas(out, r.tengahBadan, r.bahuPusat, TEBAL.badan, "tubuh");
+    for (const s of sorotan) {
+      if (s.ruas !== "badan") continue;
+      // Rentang sorot (0 = pinggul, 1 = bahu) dibagi ke dua ruas badan.
+      if (s.dari < 0.5)
+        sorotRuas(out, r.pinggulPusat, r.tengahBadan, TEBAL.badan, r.a,
+          { ...s, dari: s.dari * 2, ke: Math.min(1, s.ke * 2) }, "sorot", p.tampak);
+      if (s.ke > 0.5)
+        sorotRuas(out, r.tengahBadan, r.bahuPusat, TEBAL.badan, r.a,
+          { ...s, dari: Math.max(0, s.dari * 2 - 1), ke: s.ke * 2 - 1 }, "sorot", p.tampak);
+    }
     tungkai(0, "tubuh", "sorot");
     kepala();
     lengan(0, "tubuh", "sorot");

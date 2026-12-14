@@ -21,11 +21,12 @@ type Sisi = {
   kaki: number;
   tumit: number;
   jari: number;
+  telinga: number;
 };
 type BagianSisi = keyof Sisi;
 
-const KIRI: Sisi = { bahu: 11, siku: 13, tangan: 15, pinggul: 23, lutut: 25, kaki: 27, tumit: 29, jari: 31 };
-const KANAN: Sisi = { bahu: 12, siku: 14, tangan: 16, pinggul: 24, lutut: 26, kaki: 28, tumit: 30, jari: 32 };
+const KIRI: Sisi = { bahu: 11, siku: 13, tangan: 15, pinggul: 23, lutut: 25, kaki: 27, tumit: 29, jari: 31, telinga: 7 };
+const KANAN: Sisi = { bahu: 12, siku: 14, tangan: 16, pinggul: 24, lutut: 26, kaki: 28, tumit: 30, jari: 32, telinga: 8 };
 
 /** Garis kerangka badan yang digambar di atas video (wajah tidak digambar). */
 export const KONEKSI: [number, number][] = [
@@ -42,6 +43,11 @@ export type Konteks = {
   s: Sisi;
   kiri: Sisi;
   kanan: Sisi;
+  /**
+   * Arah gerak ukuran saat ini: 1 = sedang kembali ke posisi awal (mis. mengangkat bar deadlift
+   * dari bawah), -1 = sedang menuju puncak, 0 = diam/tidak jelas.
+   */
+  arah: -1 | 0 | 1;
 };
 
 // =========================================================================
@@ -107,13 +113,43 @@ function lenganLurusMenopang(k: Konteks, s = k.s): boolean {
 
 const PESAN_LUTUT = "Luruskan lutut — tumpu di ujung kaki, bukan di lutut";
 
+/** Jarak titik P ke ruas garis A–B. */
+function jarakKeRuas(p: Titik, a: Titik, b: Titik): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1e-9)));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+/** Arah hadap badan di tampak samping: 1 = menghadap ke kanan gambar, -1 = ke kiri (dari arah ujung kaki). */
+const hadap = (k: Konteks, s = k.s) => (k.p(s.jari).x >= k.p(s.tumit).x ? 1 : -1);
+
+/**
+ * Lengkung punggung atas (telinga–bahu–pinggul). Kamera tidak bisa melihat tulang belakang langsung,
+ * jadi ini perkiraan: kepala dan bahu yang "jatuh" ke depan = punggung membulat. ±170° = rata.
+ */
+const punggungRata = (k: Konteks, s = k.s) => sudut(k.p(s.telinga), k.p(s.bahu), k.p(s.pinggul));
+
+/** Posisi tangan sepanjang badan, dari bahu (0) ke pinggul (1) — titik sentuh bar saat bench press. */
+function titikSentuh(k: Konteks, s = k.s): number {
+  const a = k.p(s.bahu);
+  const b = k.p(s.pinggul);
+  const t = k.p(s.tangan);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return ((t.x - a.x) * dx + (t.y - a.y) * dy) / (dx * dx + dy * dy || 1e-9);
+}
+
 // =========================================================================
 // ATURAN PER GERAKAN
 // =========================================================================
 
 type Cek = {
-  /** "selalu" = dicek sepanjang rep/tahan; "puncak" = hanya di posisi puncak (mis. dasar squat). */
-  saat: "selalu" | "puncak";
+  /**
+   * "selalu" = dicek sepanjang rep/tahan; "puncak" = hanya di posisi puncak (mis. dasar squat);
+   * "atas" = saat di posisi awal dan selama bergerak, tapi tidak di puncak (mis. lockout deadlift).
+   */
+  saat: "selalu" | "puncak" | "atas";
   salah: (k: Konteks) => boolean;
   pesan: string | ((k: Konteks) => string);
 };
@@ -218,6 +254,47 @@ export const ATURAN: Record<string, AturanGerakan> = {
           : null,
     cek: [cekPinggulPlank],
   },
+  "Bench Press": {
+    tampak: "samping",
+    diLantai: true,
+    jenis: "rep",
+    wajib: ["bahu", "siku", "tangan", "pinggul", "lutut", "kaki"],
+    fokus:
+      "Tulang belikat ditarik & ditekan ke bench, punggung bawah melengkung secukupnya (arch) supaya dada naik, " +
+      "bokong tetap menempel bench, bar turun ke dada bawah. Kamera tidak bisa melihat lengkung punggung — " +
+      "yang dicek: kedalaman, titik sentuh bar, bokong, dan posisi kaki.",
+    ukur: siku,
+    awal: 150,
+    puncak: 100,
+    pesanKurang: "Turunkan bar sampai menyentuh dada bawah",
+    pesanBalik: "Dorong sampai lengan lurus di atas sebelum turun lagi",
+    syarat: (k) => dariVertikal(k.p(k.s.bahu), k.p(k.s.pinggul)) > 60,
+    pesanPosisi: "Berbaring di bench menyamping ke kamera",
+    cek: [
+      {
+        saat: "puncak",
+        salah: (k) => titikSentuh(k) < 0.12,
+        pesan: "Bar terlalu ke leher — turunkan ke dada bawah, sekitar garis puting",
+      },
+      {
+        saat: "puncak",
+        salah: (k) => titikSentuh(k) > 0.6,
+        pesan: "Bar terlalu ke perut — arahkan ke garis puting",
+      },
+      {
+        // Arch yang benar dari punggung bawah & dada; mengangkat bokong itu curang dan membebani punggung bawah.
+        saat: "selalu",
+        salah: (k) => k.p(k.s.bahu).y - k.p(k.s.pinggul).y > 0.2 * badanAtas(k),
+        pesan: "Bokong tetap menempel bench — lengkungkan punggung bawah, jangan angkat pinggul",
+      },
+      {
+        // Kaki selonjor ke depan = tidak ada dorongan kaki dan arch sulit dijaga.
+        saat: "selalu",
+        salah: (k) => lutut(k) > 150,
+        pesan: "Tarik kaki ke belakang, telapak menapak lantai — bantu arch dan dorongan kaki",
+      },
+    ],
+  },
   Plank: {
     tampak: "samping",
     diLantai: true,
@@ -248,13 +325,46 @@ export const ATURAN: Record<string, AturanGerakan> = {
     tampak: "samping",
     jenis: "rep",
     wajib: BADAN,
-    fokus: "Engsel di pinggul, berdiri tegak penuh di atas.",
+    fokus:
+      "Punggung bawah netral (rata, tidak membulat dan tidak melenting) dari lantai sampai berdiri, bar menempel kaki, " +
+      "dada dan pinggul naik bersamaan, berdiri tegak penuh di atas.",
     ukur: pinggul,
     awal: 165,
     puncak: 115,
     pesanKurang: "Turunkan beban sampai dekat lantai di tiap rep",
     pesanBalik: "Berdiri tegak penuh di atas — kunci pinggul",
-    cek: [{ saat: "puncak", salah: (k) => lutut(k) < 70, pesan: "Terlalu jongkok — dorong pinggul ke belakang, ini bukan squat" }],
+    cek: [
+      {
+        // Bagian paling rawan: punggung membulat saat beban paling berat (dekat lantai).
+        saat: "selalu",
+        salah: (k) => pinggul(k) < 150 && punggungRata(k) < 145,
+        pesan: "Punggung membulat — busungkan dada, kencangkan perut, punggung rata",
+      },
+      {
+        // Lutut sudah lurus tapi badan masih membungkuk saat mengangkat = punggung bawah jadi tuas.
+        saat: "selalu",
+        salah: (k) => k.arah === 1 && lutut(k) > 160 && pinggul(k) < 120,
+        pesan: "Pinggul naik duluan — dada dan pinggul naik bersamaan",
+      },
+      {
+        // Bar jauh dari kaki memperpanjang tuas di punggung bawah.
+        saat: "selalu",
+        salah: (k) =>
+          Math.min(
+            jarakKeRuas(k.p(k.s.tangan), k.p(k.s.pinggul), k.p(k.s.lutut)),
+            jarakKeRuas(k.p(k.s.tangan), k.p(k.s.lutut), k.p(k.s.kaki)),
+          ) >
+          0.3 * badanAtas(k),
+        pesan: "Bar menjauh — tarik bar menempel tulang kering dan paha",
+      },
+      { saat: "puncak", salah: (k) => lutut(k) < 70, pesan: "Terlalu jongkok — dorong pinggul ke belakang, ini bukan squat" },
+      {
+        // Di atas: bahu jauh di belakang pinggul = melenting, punggung bawah tertekan.
+        saat: "atas",
+        salah: (k) => lutut(k) > 155 && (k.p(k.s.pinggul).x - k.p(k.s.bahu).x) * hadap(k) > 0.15 * badanAtas(k),
+        pesan: "Jangan melenting ke belakang di atas — cukup berdiri tegak, kencangkan bokong",
+      },
+    ],
   },
   "Romanian Deadlift": {
     tampak: "samping",
@@ -359,6 +469,11 @@ export const ATURAN: Record<string, AturanGerakan> = {
 };
 ATURAN["Hammer Curl"] = { ...ATURAN["Barbell Curl"], fokus: "Genggaman netral, siku diam di samping badan." };
 ATURAN["Dumbbell Shoulder Press"] = ATURAN["Overhead Press"];
+ATURAN["Dumbbell Bench Press"] = {
+  ...ATURAN["Bench Press"],
+  // Dumbbell turun di samping dada, jadi titik sentuh tidak dicek.
+  cek: ATURAN["Bench Press"].cek.slice(2),
+};
 
 export const didukungKamera = (nama: string) => nama in ATURAN;
 
@@ -434,6 +549,7 @@ export function buatPenghitung(aturan: AturanGerakan) {
     kesalahan: {},
   };
   let halus: number | null = null;
+  let tren = 0;
   let ekstrem = 0; // titik terjauh ke arah puncak selama rep ini
   let balik = 0; // titik terjauh ke arah awal setelah melewati puncak
   let sudahBalik = false;
@@ -461,10 +577,11 @@ export function buatPenghitung(aturan: AturanGerakan) {
   const salin = (): Keadaan => ({ ...k, kesalahan: { ...k.kesalahan } });
 
   /** Kesalahan form yang sedang terjadi (sudah lewat penyaring frame beruntun). */
-  function cekForm(ctx: Konteks, diPuncak: boolean): string[] {
+  function cekForm(ctx: Konteks, tahap: "gerak" | "puncak" | "atas"): string[] {
     const hasil: string[] = [];
     aturan.cek.forEach((c, i) => {
-      const aktif = c.saat === "selalu" || diPuncak;
+      const aktif =
+        c.saat === "selalu" ? tahap !== "atas" : c.saat === "puncak" ? tahap === "puncak" : tahap !== "puncak";
       beruntun[i] = aktif && c.salah(ctx) ? beruntun[i] + 1 : 0;
       if (beruntun[i] >= FRAME_BERUNTUN) hasil.push(typeof c.pesan === "string" ? c.pesan : c.pesan(ctx));
     });
@@ -517,6 +634,7 @@ export function buatPenghitung(aturan: AturanGerakan) {
       s: sisi,
       kiri: KIRI,
       kanan: KANAN,
+      arah: 0,
     };
     k.diPosisi = aturan.syarat ? aturan.syarat(ctx) : true;
     if (!k.diPosisi) {
@@ -530,7 +648,7 @@ export function buatPenghitung(aturan: AturanGerakan) {
     // ---------- gerakan tahan (plank) ----------
     if (aturan.jenis === "tahan") {
       const masalah = aturan.topang?.(ctx) ?? null;
-      const salah = masalah ? [masalah] : cekForm(ctx, false);
+      const salah = masalah ? [masalah] : cekForm(ctx, "gerak");
       if (masalah) beruntun.fill(0);
       stabil = salah.length ? 0 : stabil + 1;
       if (salah.length || stabil < FRAME_BERUNTUN) tidakDitahan();
@@ -556,11 +674,16 @@ export function buatPenghitung(aturan: AturanGerakan) {
     const awal = aturan.awal!;
     const puncak = aturan.puncak!;
     const mentah = aturan.ukur!(ctx);
+    const sebelum = halus;
     halus = halus === null ? mentah : halus + 0.5 * (mentah - halus);
     const v = halus;
     k.nilai = Math.round(v);
 
     const naik = puncak > awal;
+    // Tren halus (derajat/frame) → arah gerak untuk aturan yang butuh tahu sedang naik atau turun.
+    tren = sebelum === null ? 0 : tren + 0.3 * (v - sebelum - tren);
+    const menujuAwal = naik ? tren < 0 : tren > 0;
+    ctx.arah = Math.abs(tren) < 0.4 ? 0 : menujuAwal ? 1 : -1;
     const sudutAwal = naik ? v <= awal : v >= awal;
     // Posisi awal baru sah kalau badan ditopang dengan benar (push-up: bukan rebahan dengan lengan lurus).
     const masalahTopang = sudutAwal && aturan.topang ? aturan.topang(ctx) : null;
@@ -595,6 +718,9 @@ export function buatPenghitung(aturan: AturanGerakan) {
           balik = v;
         } else if (diAwal) {
           k.fase = "awal";
+          // Gerakan setengah (tidak sampai puncak): kesalahan form yang sempat muncul tetap dicatat.
+          for (const t of salahRep) catat(t);
+          salahRep = new Set();
           if (aturan.pesanKurang && lebihJauh(ekstrem, (awal + puncak) / 2)) {
             catat(aturan.pesanKurang);
             pesan(aturan.pesanKurang, "salah", kini, 0);
@@ -620,8 +746,14 @@ export function buatPenghitung(aturan: AturanGerakan) {
     }
 
     if (k.fase === "gerak" || k.fase === "puncak") {
-      for (const salah of cekForm(ctx, k.fase === "puncak")) {
+      for (const salah of cekForm(ctx, k.fase)) {
         salahRep.add(salah);
+        pesan(salah, "salah", kini);
+      }
+    } else if (k.fase === "awal") {
+      // Kesalahan di posisi atas (mis. melenting saat lockout) dicatat langsung — rep-nya sudah dihitung.
+      for (const salah of cekForm(ctx, "atas")) {
+        if (terakhir.get(salah) === undefined || kini - terakhir.get(salah)! >= 2500) catat(salah);
         pesan(salah, "salah", kini);
       }
     } else {

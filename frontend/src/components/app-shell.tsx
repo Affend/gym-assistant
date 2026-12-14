@@ -77,7 +77,7 @@ export function NavAtas() {
   const path = usePathname();
   const adaQuest = useAdaQuestAktif();
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-4xl items-center justify-between gap-4 px-4">
         <Link href="/" aria-label="Gym Assistant — halaman Status">
           <Logo ukuran="sm" className="sm:hidden" />

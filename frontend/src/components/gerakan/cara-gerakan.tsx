@@ -47,7 +47,7 @@ export function DialogCaraGerakan({ g, onTutup }: { g: Gerakan; onTutup: () => v
       onClick={onTutup}
     >
       <div
-        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-lg border border-border bg-card p-5 shadow-2xl sm:rounded-lg"
+        className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-lg border border-border bg-card p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="mb-4 flex items-start justify-between gap-3">

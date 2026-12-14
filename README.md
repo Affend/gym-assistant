@@ -304,7 +304,7 @@ npm run gerbang-ai
 
 ```powershell
 # Terminal 2 — tunnel publik ke gerbang (BUKAN langsung ke Ollama 11434)
-cloudflared tunnel --url http://127.0.0.1:11435
+cloudflared tunnel --protocol http2 --url http://127.0.0.1:11435
 ```
 
 cloudflared menampilkan alamat `https://....trycloudflare.com` — isi ke `OLLAMA_URL` di Vercel lalu

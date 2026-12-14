@@ -49,6 +49,28 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+class BuangAwalanApi:
+    """Di Vercel, request ke /api/* diteruskan ke backend apa adanya (path tetap /api/...),
+    sedangkan route di sini tanpa /api. Middleware ini membuang awalan itu. Di lokal, rewrite
+    Next.js sudah membuangnya, jadi middleware ini tidak berbuat apa-apa."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            path = scope["path"]
+            if path == "/api" or path.startswith("/api/"):
+                scope = dict(scope)
+                scope["path"] = path[4:] or "/"
+                raw = scope.get("raw_path")
+                if raw and raw.startswith(b"/api"):
+                    scope["raw_path"] = raw[4:] or b"/"
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(BuangAwalanApi)
+
 # Frontend (Next.js) di origin lain butuh CORS + credentials supaya cookie login ikut terkirim.
 app.add_middleware(
     CORSMiddleware,

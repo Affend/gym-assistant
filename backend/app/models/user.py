@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
-    BigInteger, CheckConstraint, Date, DateTime, ForeignKey, Identity, Integer, Numeric,
+    BigInteger, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Identity, Integer, Numeric,
     String, Text, UniqueConstraint, Uuid, func, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -22,6 +22,8 @@ class User(CreatedAtMixin, Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)  # selalu disimpan huruf kecil
     password_hash: Mapped[str] = mapped_column(Text)
     nama: Mapped[str] = mapped_column(String(100))
+    # Hanya bisa diubah lewat scripts/buat_admin.py — tidak ada endpoint yang menaikkan hak akses.
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     profile: Mapped["UserProfile | None"] = relationship(back_populates="user", cascade="all, delete-orphan")
     stats: Mapped["PlayerStats"] = relationship(back_populates="user", cascade="all, delete-orphan")

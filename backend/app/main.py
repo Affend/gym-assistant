@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.data import get_data, load_data
-from app.routers import auth, chat as chat_router, profile, quests, referensi, workouts
+from app.routers import admin, auth, chat as chat_router, profile, quests, referensi, workouts
 from app.security import check_auth_config
 from app.services.retrieval import panaskan_index
 from app.services.xp import AksiDitolak
@@ -86,6 +86,7 @@ app.include_router(chat_router.router)
 app.include_router(quests.router)
 app.include_router(workouts.router)
 app.include_router(referensi.router)
+app.include_router(admin.router)
 
 
 @app.exception_handler(AksiDitolak)

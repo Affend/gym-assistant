@@ -7,6 +7,39 @@ export type User = {
   created_at: string;
   sudah_onboarding: boolean;
   sudah_awakening: boolean;
+  is_admin: boolean;
+};
+
+// --- Admin (lihat backend/app/schemas/admin.py)
+
+export type UserAdmin = {
+  id: string;
+  nama: string;
+  email: string;
+  is_admin: boolean;
+  created_at: string;
+  program: string | null;
+  jenis_kelamin: "pria" | "wanita" | null;
+  usia: number | null;
+  tinggi_cm: number | null;
+  berat_kg: number | null;
+  level: number;
+  rank: string;
+  total_xp: number;
+  streak_hari: number;
+  terakhir_aktif: string | null;
+  jumlah_sesi: number;
+};
+
+export type DaftarUserAdmin = { total: number; halaman: number; per_halaman: number; users: UserAdmin[] };
+
+export type RingkasanAdmin = {
+  total_user: number;
+  user_baru_7_hari: number;
+  aktif_7_hari: number;
+  sudah_awakening: number;
+  total_sesi: number;
+  per_program: Record<string, number>;
 };
 
 export type Aktivitas = "sedentari" | "ringan" | "sedang" | "aktif" | "sangat_aktif";

@@ -15,7 +15,7 @@ backend/             FastAPI
   app/config.py        baca backend/.env
   app/db.py            koneksi Postgres/Supabase
   app/models/          tabel database (SQLAlchemy)
-  app/routers/         endpoint: auth, me (profil & status), chat (AI Buddy), quests, workouts, exercises
+  app/routers/         endpoint: auth, me (profil & status), chat (AI Buddy), quests, workouts, exercises, admin
   app/schemas/         format request/response API
   app/security.py      hash password (argon2) + token login (JWT)
   app/data/            data gym: dibaca dari database, cadangan offline di seed_data.py
@@ -23,11 +23,13 @@ backend/             FastAPI
   app/clock.py         sumber "waktu sekarang" untuk logika game (bisa diatur di tes)
   migrations/          migrasi database (Alembic)
   scripts/init_db.py   jalankan migrasi + isi data awal
+  scripts/buat_admin.py buat akun admin / jadikan akun lama sebagai admin
   tests/               tes otomatis (pytest)
   chatbot.py           chatbot di terminal
 frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/app/             halaman: login, register, awakening (onboarding)
-  src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, gerakan (katalog), jadwal
+  src/app/(app)/       halaman utama + menu: / (Status), quest, latihan, gerakan (katalog), jadwal, toko
+  src/app/admin/       halaman admin: ringkasan, data pengguna, tambah pengguna
   src/components/      komponen UI (tema bergaya Carbon: abu-abu netral, satu aksen biru, font IBM Plex);
                        system/ = panel, stat, rank, notifikasi XP
   src/components/buddy/ AI Buddy: tombol & jendela chat, saran per halaman, avatar
@@ -35,7 +37,10 @@ frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/components/kamera/  layar koreksi form pakai kamera (MediaPipe, dimuat saat dibuka)
   src/lib/             klien API, hook data (TanStack Query), tipe data, stream chat (chat.ts)
   src/lib/pose/        aturan koreksi form: sudut sendi, hitung rep, pesan koreksi (tanpa DOM)
-  src/lib/peraga/      peraga gerakan: mesin manekin 2D (IK, animasi pose kunci) + data pose 52 gerakan
+  src/lib/peraga/      peraga gerakan: mesin manekin 2D (IK, animasi pose kunci) + data pose 52 gerakan;
+                       tubuh.ts = bentuk badan dan tiap otot
+  src/lib/suara.ts     suara AI (dibuka lewat ketukan supaya jalan di iPhone)
+  src/lib/toko.ts      data contoh produk & gym partner
   scripts/siapkan-mediapipe.mjs  salin WebAssembly + unduh model pose (otomatis sebelum dev/build)
   src/proxy.ts         arahkan ke /login kalau belum login
 ```
@@ -143,10 +148,12 @@ putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → ma
 - **Quest** — Quest Board: daily, penalti, Ujian Rank; lapor tugas pemulihan di rest day. Tiap tugas latihan
   punya gambar kecil + tombol **Lihat cara** (peraga animasi + ringkasan teknik)
 - **Latihan** — mulai sesi sesuai jadwal, catat set (rep × beban atau durasi), riwayat sesi
-- **Gerakan** — katalog 52 gerakan: **peraga beranimasi** tiap gerakan (manekin 2D buatan sendiri, otot
-  utama diwarnai biru, bisa dijeda / diputar 0,5×, gambar diam tiap fase), peta otot + perkiraan persen tiap
+- **Gerakan** — katalog 52 gerakan: **peraga beranimasi** tiap gerakan (manekin 2D berotot buatan sendiri, otot
+  utama biru terang dan otot bantu biru muda, bisa dijeda / diputar 0,5×, gambar diam tiap fase), peta otot + perkiraan persen tiap
   otot, teknik, kesalahan umum, dan tombol cek form pakai kamera. `/gerakan?g=<id>` langsung membuka detail
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
+- **Toko** — suplemen & gym partner. **Masih contoh**: merek, harga, dan promo fiktif, keranjang disimpan di
+  browser, belum ada pembayaran. Ganti isinya di `frontend/src/lib/toko.ts`
 - **Profil** (klik avatar di kanan atas) — fokus latihan & target harian, IMT dan berat normal untuk
   tinggimu, catat berat, ubah data tubuh, dan **ganti fokus latihan**. Sebelum ganti, Sistem menunjukkan
   perkembangan program sekarang (berat sejak mulai, latihan per minggu, daily quest): kalau baru <14 hari
@@ -175,6 +182,10 @@ lurus; rebahan di lantai atau bertumpu di lutut tidak dihitung. Hasilnya bisa la
 form catat set. Untuk plank/push-up taruh kamera rendah, dekat lantai.
 Kamera butuh `localhost` atau HTTPS. Ini panduan, bukan pengganti pelatih — deteksi bisa meleset
 kalau cahaya redup atau badan tertutup alat.
+
+**Suara**: koreksi kamera dan jawaban Buddy (ikon speaker di jendela chat) dibacakan suara bawaan HP. Tidak
+terdengar? Matikan mode senyap, naikkan volume media, buka lewat Safari/Chrome (bukan dari dalam
+WhatsApp/Instagram), lalu tekan **Tes suara** di layar kamera.
 
 Setiap XP yang didapat muncul sebagai notifikasi; naik level/rank tampil layar penuh.
 
@@ -267,6 +278,20 @@ $env:CHAT_MODE="demo"; python chatbot.py      # tanpa Ollama: tampilkan fakta ya
 ```
 
 Mode offline: kosongkan `DATABASE_URL` di `.env` — data diambil dari `app/data/seed_data.py` (login & profil tidak bisa dipakai).
+
+## Akun admin
+
+Admin bisa melihat data pengguna (profil, level, aktivitas) dan membuat akun pengguna baru di `/admin` (ikon
+perisai di kanan atas). Isi chat Buddy dan password tidak ditampilkan. Buat adminnya dari folder `backend`:
+
+```powershell
+python -m scripts.init_db      # sekali, menambah kolom is_admin
+python -m scripts.buat_admin   # email & password ditanyakan di terminal
+```
+
+Email yang sudah terdaftar langsung dijadikan admin tanpa mengubah password. Cabut dengan
+`python -m scripts.buat_admin --cabut`. Database yang dipakai mengikuti `DATABASE_URL` di `backend/.env`.
+Jalankan `init_db` **sebelum** deploy kode ini, karena login membaca kolom tersebut.
 
 ## Deploy ke Vercel (beta)
 

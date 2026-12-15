@@ -61,6 +61,8 @@ function hadapDepan(o: {
   x?: number;
   turun?: number;
   lebarKaki?: number;
+  /** Tangan bergerak melengkung mengitari bahu (lengan terangkat lurus, bukan menekuk di tengah jalan). */
+  putarBahu?: boolean;
   tangan: (bahu: [Titik, Titik]) => Dua;
   lain?: Partial<Pose>;
 }): Pose {
@@ -70,10 +72,11 @@ function hadapDepan(o: {
   const pusat = geser(pinggul, 0, -UKURAN.badan * skala - (o.lain?.bahuNaik ?? 0));
   const bahu: [Titik, Titik] = [geser(pusat, UKURAN.bahu, 0), geser(pusat, -UKURAN.bahu, 0)];
   const lk = o.lebarKaki ?? 9;
+  const putar = o.putarBahu ? { poros: { tangan: bahu } } : {};
   return pose(pinggul, -90, o.tangan(bahu), [
     [x + lk, MATA_KAKI],
     [x - lk, MATA_KAKI],
-  ], o.lain);
+  ], { ...putar, ...o.lain });
 }
 
 /** Duduk menghadap kamera (tampak depan); lutut membuka ke samping. */
@@ -345,31 +348,25 @@ export const PERAGA: Record<string, Peraga> = {
       ),
     } satisfies Peraga;
   })(),
-  "Pec Deck": (() => {
-    // Tampak atas: badan "berdiri" di gambar, arah depan = bawah layar.
-    const p = (tangan: (bahu: [Titik, Titik]) => Dua) =>
-      pose([120, 112], -90, tangan([geser([120, 74], UKURAN.bahu, 0), geser([120, 74], -UKURAN.bahu, 0)]), [
-        [132, 168],
-        [108, 168],
-      ]);
-    return {
-      tampak: "depan",
-      tanpaLantai: true,
-      catatan: "Tampak atas",
-      alat: [
-        { jenis: "kotak", pusat: [120, 66], ukuran: [44, 7] },
-        { jenis: "bantalan", ruas: "lenganBawah0", dari: 0, ke: 1, n: 0, tebal: 9 },
-        { jenis: "bantalan", ruas: "lenganBawah1", dari: 0, ke: 1, n: 0, tebal: 9 },
-      ],
-      langkah: rep(
-        p((b) => [geser(b[0], 22, 20), geser(b[1], -22, 20)]),
-        "Buka pelan sampai dada meregang · tarik napas",
-        p((b) => [geser(b[0], -9, 36), geser(b[1], 9, 36)]),
-        "Rapatkan lengan di depan dada, tahan 1 detik · buang napas",
-        { a: 1.5, b: 1, tahanB: 0.6 },
-      ),
-    } satisfies Peraga;
-  })(),
+  "Pec Deck": {
+    tampak: "depan",
+    catatan: "Tampak depan",
+    alat: [
+      { jenis: "kotak", pusat: [120, 84], ukuran: [30, 58] },
+      { jenis: "kotak", pusat: [120, 125.5], ukuran: [46, 6] },
+      { jenis: "garis", a: [120, 128], b: [120, LANTAI], tebal: 3 },
+      { jenis: "bantalan", ruas: "lenganBawah0", dari: 0, ke: 0.9, n: 0, tebal: 11 },
+      { jenis: "bantalan", ruas: "lenganBawah1", dari: 0, ke: 0.9, n: 0, tebal: 11 },
+    ],
+    langkah: rep(
+      dudukDepan((b) => [geser(b[0], 23, -19), geser(b[1], -23, -19)]),
+      "Buka pelan sampai dada meregang, siku setinggi dada · tarik napas",
+      // Lengan atas menunjuk ke kamera, jadi terlihat lebih pendek.
+      dudukDepan((b) => [geser(b[0], -5, -12), geser(b[1], 5, -12)], { lenganSkala: 0.62 }),
+      "Rapatkan lengan di depan dada, tahan 1 detik · buang napas",
+      { a: 1.5, b: 1, tahanB: 0.6 },
+    ),
+  },
   "Cable Crossover": {
     tampak: "depan",
     catatan: "Tampak depan",
@@ -380,9 +377,9 @@ export const PERAGA: Record<string, Peraga> = {
       { jenis: "kabel", dari: [54, 22], ke: "tangan1" },
     ],
     langkah: rep(
-      hadapDepan({ tangan: (b) => [geser(b[0], 34, -12), geser(b[1], -34, -12)] }),
+      hadapDepan({ putarBahu: true, tangan: (b) => [geser(b[0], 34, -12), geser(b[1], -34, -12)] }),
       "Buka lengan lebar ke atas-samping, dada meregang · tarik napas",
-      hadapDepan({ tangan: (b) => [geser(b[0], -7, 46), geser(b[1], 7, 46)] }),
+      hadapDepan({ putarBahu: true, tangan: (b) => [geser(b[0], -7, 46), geser(b[1], 7, 46)] }),
       "Tarik pegangan turun menyilang di depan perut, siku sedikit tekuk · buang napas",
       { a: 1.5, b: 1.1 },
     ),
@@ -394,7 +391,8 @@ export const PERAGA: Record<string, Peraga> = {
     sampul: 0,
     alat: [BAR],
     langkah: rep(
-      pose([98, 125], -32, [128, 147], [124, MATA_KAKI], { telapak: [0, 0] }),
+      // Pinggul sedikit lebih tinggi dari lutut, bahu tepat di atas bar, punggung lurus.
+      pose([97, 118], -25, [129, 145], [124, MATA_KAKI], { telapak: [0, 0], kepala: -6 }),
       "Turunkan bar menyusuri paha & tulang kering, punggung tetap lurus · tarik napas",
       berdiri({ x: 122, tangan: (b) => geser(b, 1, 43) }),
       "Dorong lantai, berdiri tegak sambil menarik bar dekat badan · buang napas",
@@ -691,9 +689,9 @@ export const PERAGA: Record<string, Peraga> = {
     catatan: "Tampak depan",
     alat: [DUMBEL],
     langkah: rep(
-      hadapDepan({ tangan: (b) => [geser(b[0], 4, 40), geser(b[1], -4, 40)] }),
+      hadapDepan({ putarBahu: true, tangan: (b) => [geser(b[0], 4, 40), geser(b[1], -4, 40)] }),
       "Turunkan pelan ke samping paha · tarik napas",
-      hadapDepan({ tangan: (b) => [geser(b[0], 40, 6), geser(b[1], -40, 6)] }),
+      hadapDepan({ putarBahu: true, tangan: (b) => [geser(b[0], 40, 6), geser(b[1], -40, 6)] }),
       "Angkat ke samping sampai setinggi bahu, siku sedikit tekuk · buang napas",
       { a: 1.6, b: 1 },
     ),
@@ -714,20 +712,23 @@ export const PERAGA: Record<string, Peraga> = {
   })(),
   Shrug: {
     tampak: "depan",
-    catatan: "Tampak depan",
+    dariBelakang: true,
+    catatan: "Tampak belakang",
     alat: [DUMBEL],
     langkah: rep(
       hadapDepan({ tangan: (b) => [geser(b[0], 3, 41), geser(b[1], -3, 41)] }),
       "Turunkan bahu pelan · tarik napas",
-      hadapDepan({ tangan: (b) => [geser(b[0], 3, 41), geser(b[1], -3, 41)], lain: { bahuNaik: 7 } }),
+      hadapDepan({ tangan: (b) => [geser(b[0], 3, 41), geser(b[1], -3, 41)], lain: { bahuNaik: 5 } }),
       "Angkat bahu lurus ke arah telinga, tahan 1 detik · buang napas",
       { a: 1.2, b: 0.8, tahanB: 0.8 },
     ),
   },
   "Face Pull": {
     tampak: "depan",
-    catatan: "Tampak depan · tali kabel dari depan setinggi wajah",
-    alat: [{ jenis: "tali" }],
+    dariBelakang: true,
+    tanganDiBalik: true,
+    catatan: "Tampak belakang · tali kabel dari depan setinggi wajah",
+    alat: [{ jenis: "tali", lapis: "belakang" }],
     langkah: rep(
       hadapDepan({ tangan: (b) => [geser(b[0], -7, 8), geser(b[1], 7, 8)], lain: { lenganSkala: 0.3 } }),
       "Luruskan lengan ke depan pelan · tarik napas",
@@ -738,12 +739,13 @@ export const PERAGA: Record<string, Peraga> = {
   },
   "Rear Delt Fly": {
     tampak: "depan",
-    catatan: "Tampak depan · badan condong ±45°",
+    dariBelakang: true,
+    catatan: "Tampak belakang · badan condong ±45°",
     alat: [DUMBEL],
     langkah: rep(
-      hadapDepan({ turun: 6, tangan: (b) => [geser(b[0], 2, 41), geser(b[1], -2, 41)], lain: { badanSkala: 0.5 } }),
+      hadapDepan({ putarBahu: true, turun: 1.5, tangan: (b) => [geser(b[0], 2, 41), geser(b[1], -2, 41)], lain: { badanSkala: 0.5 } }),
       "Turunkan pelan di bawah dada · tarik napas",
-      hadapDepan({ turun: 6, tangan: (b) => [geser(b[0], 40, 4), geser(b[1], -40, 4)], lain: { badanSkala: 0.5 } }),
+      hadapDepan({ putarBahu: true, turun: 1.5, tangan: (b) => [geser(b[0], 40, 4), geser(b[1], -40, 4)], lain: { badanSkala: 0.5 } }),
       "Angkat ke samping sampai sejajar badan, rapatkan belikat · buang napas",
       { a: 1.5, b: 1 },
     ),
@@ -920,8 +922,8 @@ export const PERAGA: Record<string, Peraga> = {
         pinggul,
         -90 + sisi * 15,
         [
-          [120 + sisi * 26, 148],
-          [120 + sisi * 21, 148],
+          [120 + sisi * 27, 138],
+          [120 + sisi * 22, 138],
         ],
         [
           [136, MATA_KAKI],
@@ -952,7 +954,7 @@ export const PERAGA: Record<string, Peraga> = {
       langkah: rep(
         p(180),
         "Turunkan bahu pelan ke matras · tarik napas",
-        p(-150),
+        p(-156),
         "Angkat bahu dari matras dengan mengencangkan perut, punggung bawah tetap menempel · buang napas",
         { a: 1.3, b: 1, tahanB: 0.5 },
       ),

@@ -20,6 +20,7 @@ def _user_out(user: User) -> UserOut:
         id=user.id, email=user.email, nama=user.nama, created_at=user.created_at,
         sudah_onboarding=user.profile is not None,
         sudah_awakening=user.stats.awakening_at is not None,
+        is_admin=user.is_admin,
     )
 
 

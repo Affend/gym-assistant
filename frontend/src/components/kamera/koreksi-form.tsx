@@ -20,6 +20,7 @@ import {
   type Keadaan,
   type Titik,
 } from "@/lib/pose/aturan";
+import { bukaSuara, hentikanSuara, ucapkan } from "@/lib/suara";
 
 const MODEL = "/mediapipe/pose_landmarker_lite.task";
 const WASM_JS = "/mediapipe/wasm/vision_wasm_internal.js";
@@ -99,15 +100,6 @@ function pesanGalat(e: unknown): string {
   if (nama === "NotFoundError" || nama === "OverconstrainedError") return "Kamera tidak ditemukan di perangkat ini.";
   if (nama === "NotReadableError") return "Kamera sedang dipakai aplikasi lain. Tutup aplikasi itu lalu coba lagi.";
   return `Gagal menyiapkan deteksi pose${e instanceof Error && e.message ? ` (${e.message})` : ""}. Coba muat ulang halaman.`;
-}
-
-function ucapkan(teks: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(teks);
-  u.lang = "id-ID";
-  u.rate = 1.05;
-  window.speechSynthesis.speak(u);
 }
 
 function gambarKerangka(kanvas: HTMLCanvasElement, video: HTMLVideoElement, pose: Titik[] | undefined, k: Keadaan) {
@@ -215,7 +207,7 @@ export default function KoreksiForm({
       streamAktif.current?.getTracks().forEach((t) => t.stop());
       model.current?.close();
       model.current = null;
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      hentikanSuara();
     };
   }, []);
 
@@ -279,6 +271,8 @@ export default function KoreksiForm({
       setTahap("galat");
       return;
     }
+    // Harus sebelum await: Safari iOS hanya membuka suara langsung dari ketukan user.
+    if (suara) bukaSuara("Suara nyala. Atur posisi kamu.");
     matikanKamera();
     const ke = ++putaranKe.current;
     setTahap("memuat");
@@ -327,7 +321,7 @@ export default function KoreksiForm({
         const baru = k.masukan && k.masukan.id !== idMasukan;
         if (baru) {
           idMasukan = k.masukan!.id;
-          if (suaraRef.current && k.masukan!.ucap) ucapkan(k.masukan!.ucap);
+          if (suaraRef.current && k.masukan!.ucap) ucapkan(k.masukan!.ucap, { nada: k.masukan!.jenis });
         }
         if (baru || kini - terakhirHud > 120) {
           terakhirHud = kini;
@@ -346,7 +340,7 @@ export default function KoreksiForm({
 
   function selesai() {
     matikanKamera();
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    hentikanSuara();
     setTahap("selesai");
   }
 
@@ -512,7 +506,23 @@ export default function KoreksiForm({
                 className="size-4 accent-[var(--neon)]"
               />
               Bacakan hitungan & koreksi
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="ml-auto"
+                onClick={(e) => {
+                  e.preventDefault();
+                  bukaSuara("Halo, suara pelatih sudah aktif.");
+                }}
+              >
+                <Volume2 /> Tes suara
+              </Button>
             </label>
+            <p className="text-xs text-muted-foreground">
+              Tidak terdengar di HP? Matikan mode senyap, naikkan volume media, dan buka lewat Safari atau Chrome (bukan
+              dari dalam WhatsApp/Instagram).
+            </p>
             <Button className="h-11 w-full font-semibold" onClick={() => mulai()}>
               <Camera /> Nyalakan kamera
             </Button>
@@ -541,7 +551,11 @@ export default function KoreksiForm({
                 variant="secondary"
                 size="sm"
                 aria-pressed={suara}
-                onClick={() => setSuara((s) => !s)}
+                onClick={() => {
+                  if (suara) hentikanSuara();
+                  else bukaSuara("Suara nyala.");
+                  setSuara(!suara);
+                }}
               >
                 {suara ? <Volume2 /> : <VolumeX />} Suara {suara ? "nyala" : "mati"}
               </Button>

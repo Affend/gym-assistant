@@ -100,10 +100,16 @@
 
   /* Peraga gerakan (manekin animasi). */
   --peraga-latar: #1c1c1c;
-  --peraga-tubuh: #e0e0e0;
-  --peraga-tubuh-jauh: #8d8d8d;
-  --peraga-sorot: #78a9ff;
-  --peraga-sorot-jauh: #4a6da8;
+  --peraga-tubuh: #dcdcdc;
+  --peraga-tubuh-jauh: #858585;
+  --peraga-otot: #bdbdbd;
+  --peraga-otot-jauh: #717171;
+  --peraga-garis-tubuh: #3a3a3a;
+  --peraga-rambut: #4a4a4a;
+  --peraga-sorot: #2f74ff;
+  --peraga-sorot-jauh: #2a529f;
+  --peraga-bantu: #9dbcf2;
+  --peraga-bantu-jauh: #5f7aa8;
   --peraga-alat: #a8a8a8;
   --peraga-alat-isi: #393939;
   --peraga-alat-gelap: #6f6f6f;

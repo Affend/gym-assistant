@@ -5,6 +5,7 @@ import { Pause, Play } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { labelOtot } from "@/lib/gerakan";
 import { peragaUntuk } from "@/lib/peraga/data";
 import {
   adegan,
@@ -12,11 +13,13 @@ import {
   bisaDisorot,
   durasi,
   keadaanDi,
+  jalurLekuk,
   langkahSampul,
   waktuLangkah,
   type Bentuk,
   type Peraga,
   type Pose,
+  type Sorotan,
   type Warna,
 } from "@/lib/peraga/mesin";
 import type { OtotGerakan } from "@/lib/types";
@@ -29,8 +32,14 @@ import type { OtotGerakan } from "@/lib/types";
 const WARNA: Record<Warna, string> = {
   tubuh: "var(--peraga-tubuh)",
   tubuhJauh: "var(--peraga-tubuh-jauh)",
+  otot: "var(--peraga-otot)",
+  ototJauh: "var(--peraga-otot-jauh)",
+  garisTubuh: "var(--peraga-garis-tubuh)",
+  rambut: "var(--peraga-rambut)",
   sorot: "var(--peraga-sorot)",
   sorotJauh: "var(--peraga-sorot-jauh)",
+  bantu: "var(--peraga-bantu)",
+  bantuJauh: "var(--peraga-bantu-jauh)",
   alat: "var(--peraga-alat)",
   alatIsi: "var(--peraga-alat-isi)",
   alatGelap: "var(--peraga-alat-gelap)",
@@ -49,11 +58,12 @@ function bingkaiUntuk(nama: string, p: Peraga): Kotak {
   return b;
 }
 
-/** Otot yang diwarnai di manekin: penggerak utama (≥ 20%), paling banyak dua. */
-export function ototSorot(otot: OtotGerakan[]): string[] {
+/** Otot yang diwarnai di manekin: penggerak utama (≥ 20%) terang, otot bantu (≥ 5%) lebih redup. */
+export function ototSorot(otot: OtotGerakan[]): Sorotan {
   const bisa = otot.filter((o) => bisaDisorot(o.otot));
-  const utama = bisa.filter((o) => o.persen >= 20).slice(0, 2);
-  return (utama.length ? utama : bisa.slice(0, 1)).map((o) => o.otot);
+  const besar = bisa.filter((o) => o.persen >= 20);
+  const utama = (besar.length ? besar : bisa.slice(0, 1)).map((o) => o.otot);
+  return { utama, bantu: bisa.filter((o) => o.persen >= 5 && !utama.includes(o.otot)).map((o) => o.otot) };
 }
 
 export const punyaPeraga = (nama: string) => peragaUntuk(nama) !== null;
@@ -85,6 +95,7 @@ function Gambar({ bentuk }: { bentuk: Bentuk[] }) {
             cy={f(b.c[1])}
             r={f(b.r)}
             fill={b.isi ? WARNA[b.isi] : "none"}
+            fillOpacity={b.tembus}
             stroke={b.garis ? WARNA[b.garis] : undefined}
             strokeWidth={b.w}
           />
@@ -94,6 +105,17 @@ function Gambar({ bentuk }: { bentuk: Bentuk[] }) {
           <polygon
             key={i}
             points={titik(b.p)}
+            fill={WARNA[b.isi]}
+            stroke={b.garis ? WARNA[b.garis] : undefined}
+            strokeWidth={b.w}
+            strokeLinejoin="round"
+          />
+        );
+      case "lekuk":
+        return (
+          <path
+            key={i}
+            d={jalurLekuk(b.p)}
             fill={WARNA[b.isi]}
             stroke={b.garis ? WARNA[b.garis] : undefined}
             strokeWidth={b.w}
@@ -126,7 +148,7 @@ function Svg({
   nama: string;
   p: Peraga;
   pose: Pose;
-  sorot: readonly string[];
+  sorot: Sorotan;
   judul?: string;
   className?: string;
 }) {
@@ -215,6 +237,28 @@ function fase(p: Peraga) {
   return hasil;
 }
 
+/** Arti warna di manekin: otot utama dan otot bantu. */
+function KeteranganOtot({ sorot }: { sorot: Sorotan }) {
+  const baris = [
+    { judul: "Otot utama", otot: sorot.utama, warna: "bg-(--peraga-sorot)" },
+    { judul: "Otot bantu", otot: sorot.bantu ?? [], warna: "bg-(--peraga-bantu)" },
+  ].filter((b) => b.otot.length > 0);
+  if (!baris.length) return null;
+  return (
+    <dl className="space-y-1 text-xs">
+      {baris.map((b) => (
+        <div key={b.judul} className="flex gap-2">
+          <dt className="flex shrink-0 items-center gap-1.5 self-start text-muted-foreground">
+            <span className={cn("size-2.5 rounded-full", b.warna)} aria-hidden />
+            {b.judul}
+          </dt>
+          <dd>{b.otot.map(labelOtot).join(", ")}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /**
  * Pemutar peraga lengkap: animasi berulang, tombol putar/jeda & kecepatan, keterangan fase yang
  * sedang tampil, dan deret gambar diam tiap fase (bisa diklik untuk berhenti di fase itu).
@@ -291,6 +335,8 @@ export function PeragaGerakan({
         </span>
         <span>{p.langkah[langkah].label}</span>
       </figcaption>
+
+      <KeteranganOtot sorot={sorot} />
 
       {daftarFase.length > 1 && (
         <ol className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-1.5" aria-label="Fase gerakan">

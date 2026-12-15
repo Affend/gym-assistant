@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "cn";
-import { ArrowUp, History, MessageSquarePlus, RotateCcw, Square, Trash2, X } from "lucide-react";
+import { ArrowUp, History, MessageSquarePlus, RotateCcw, Square, Trash2, Volume2, VolumeX, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { streamChat, type HalamanBuddy } from "@/lib/chat";
 import { waktuRelatif } from "@/lib/format";
 import { useSorotan } from "@/lib/hadiah";
 import { useKini } from "@/lib/kini";
+import { bukaSuara, hentikanSuara, ucapkan } from "@/lib/suara";
 import { kunci, useBukaPercakapan, useDaftarPercakapan, useHapusPercakapan, useMe } from "@/lib/queries";
 
 import { AvatarBuddy } from "./avatar-buddy";
@@ -32,6 +33,7 @@ type Pesan = {
 
 const SIMPAN_PERCAKAPAN = "buddy:percakapan";
 const BATAS_PESAN = 2000;
+const SIMPAN_SUARA = "buddy:suara";
 
 /** AI Buddy hanya muncul untuk user yang sudah login. */
 export function AiBuddy() {
@@ -55,11 +57,40 @@ function Buddy({ nama }: { nama: string }) {
   // Naik tiap ada obrolan baru; hasil muat percakapan lama yang telat datang diabaikan.
   const versi = useRef(0);
   const buka = useBukaPercakapan();
+  /** Bacakan tiap jawaban baru otomatis (pilihan disimpan di perangkat). */
+  const [suara, setSuara] = useState(() => localStorage.getItem(SIMPAN_SUARA) === "1");
+  const suaraRef = useRef(suara);
+  /** Pesan yang sedang dibacakan. */
+  const [dibaca, setDibaca] = useState<string | null>(null);
+
+  function bacakan(kunciPesan: string, isi: string) {
+    setDibaca(kunciPesan);
+    ucapkan(isi, { onSelesai: () => setDibaca((d) => (d === kunciPesan ? null : d)) });
+  }
+
+  function diamkan() {
+    hentikanSuara();
+    setDibaca(null);
+  }
+
+  function gantiSuara() {
+    const baru = !suara;
+    setSuara(baru);
+    suaraRef.current = baru;
+    localStorage.setItem(SIMPAN_SUARA, baru ? "1" : "0");
+    if (baru) bukaSuara("Oke, jawabanku aku bacakan ya.");
+    else diamkan();
+  }
 
   async function kirim(mentah: string) {
     const teks = mentah.trim().slice(0, BATAS_PESAN);
     if (!teks || mengirim) return;
+    diamkan();
+    // Dipanggil dari ketukan kirim: HP hanya mengizinkan suara yang dibuka lewat aksi user.
+    if (suaraRef.current) bukaSuara();
     versi.current++;
+    let jawaban = "";
+    let gagal = false;
     const kunciJawab = crypto.randomUUID();
     setMode("chat");
     setPesan((p) => [
@@ -81,12 +112,19 @@ function Buddy({ nama }: { nama: string }) {
             setConvId(id);
             sessionStorage.setItem(SIMPAN_PERCAKAPAN, id);
           },
-          onToken: (t) => ubah((p) => ({ ...p, isi: p.isi + t, status: "mengalir" })),
-          onGalat: (g) => ubah((p) => ({ ...p, status: "galat", galat: g })),
+          onToken: (t) => {
+            jawaban += t;
+            ubah((p) => ({ ...p, isi: p.isi + t, status: "mengalir" }));
+          },
+          onGalat: (g) => {
+            gagal = true;
+            ubah((p) => ({ ...p, status: "galat", galat: g }));
+          },
         },
         ac.signal,
       );
       ubah((p) => (p.status === "galat" ? p : { ...p, status: undefined }));
+      if (suaraRef.current && jawaban && !gagal) bacakan(kunciJawab, jawaban);
     } catch (e) {
       if ((e as Error).name === "AbortError") {
         ubah((p) => ({ ...p, status: "berhenti" }));
@@ -113,6 +151,7 @@ function Buddy({ nama }: { nama: string }) {
   function percakapanBaru() {
     versi.current++;
     pembatal.current?.abort();
+    diamkan();
     setPesan([]);
     setConvId(null);
     setMode("chat");
@@ -156,6 +195,11 @@ function Buddy({ nama }: { nama: string }) {
     if (antre) prosesAntre(antre.teks);
   }, [antre]);
 
+  // Jendela ditutup → berhenti bicara.
+  useEffect(() => {
+    if (!terbuka) hentikanSuara();
+  }, [terbuka]);
+
   // Esc menutup jendela.
   useEffect(() => {
     if (!terbuka) return;
@@ -185,6 +229,8 @@ function Buddy({ nama }: { nama: string }) {
               mode={mode}
               onRiwayat={() => setMode((m) => (m === "riwayat" ? "chat" : "riwayat"))}
               onBaru={percakapanBaru}
+              suara={suara}
+              onSuara={gantiSuara}
             />
             {mode === "riwayat" ? (
               <Riwayat aktif={convId} onPilih={muat} onBaru={percakapanBaru} onHapus={(id) => id === convId && percakapanBaru()} />
@@ -197,6 +243,11 @@ function Buddy({ nama }: { nama: string }) {
                   halaman={halaman}
                   onSaran={(t) => void kirim(t)}
                   onUlang={ulangi}
+                  dibaca={dibaca}
+                  onBaca={(p) => {
+                    if (dibaca === p.kunci) return diamkan();
+                    bacakan(p.kunci, p.isi);
+                  }}
                 />
                 <Masukan mengirim={mengirim} terbuka={terbuka} onKirim={(t) => void kirim(t)} onStop={() => pembatal.current?.abort()} />
               </>
@@ -318,11 +369,15 @@ function Kepala({
   mode,
   onRiwayat,
   onBaru,
+  suara,
+  onSuara,
 }: {
   mengirim: boolean;
   mode: "chat" | "riwayat";
   onRiwayat: () => void;
   onBaru: () => void;
+  suara: boolean;
+  onSuara: () => void;
 }) {
   return (
     <header className="flex items-center gap-3 border-b border-border px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3">
@@ -339,6 +394,17 @@ function Kepala({
           {mengirim ? <span className="text-neon">lagi ngetik...</span> : "Teman latihanmu · siap bantu"}
         </p>
       </div>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Bacakan jawaban Buddy"
+        title={suara ? "Suara Buddy nyala" : "Suara Buddy mati"}
+        aria-pressed={suara}
+        className={cn(suara && "bg-neon/15 text-neon")}
+        onClick={onSuara}
+      >
+        {suara ? <Volume2 /> : <VolumeX />}
+      </Button>
       <Button
         variant="ghost"
         size="icon-sm"
@@ -421,6 +487,8 @@ function DaftarPesan({
   halaman,
   onSaran,
   onUlang,
+  dibaca,
+  onBaca,
 }: {
   pesan: Pesan[];
   memuat: boolean;
@@ -428,6 +496,8 @@ function DaftarPesan({
   halaman: HalamanBuddy | null;
   onSaran: (t: string) => void;
   onUlang: (p: Pesan) => void;
+  dibaca: string | null;
+  onBaca: (p: Pesan) => void;
 }) {
   const wadah = useRef<HTMLDivElement>(null);
   const ikuti = useRef(true);
@@ -485,6 +555,16 @@ function DaftarPesan({
               {p.status === "mengalir" && <span className="buddy-kursor" aria-hidden />}
               {p.status === "berhenti" && (
                 <p className={cn("text-xs text-muted-foreground", p.isi && "mt-1.5")}>Dihentikan.</p>
+              )}
+              {p.isi && (!p.status || p.status === "berhenti") && (
+                <button
+                  type="button"
+                  onClick={() => onBaca(p)}
+                  className="mt-1 -mb-1 -ml-1.5 flex min-h-8 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  {dibaca === p.kunci ? <Square className="size-3 fill-current" /> : <Volume2 className="size-3.5" />}
+                  {dibaca === p.kunci ? "Berhenti" : "Dengarkan"}
+                </button>
               )}
               {p.status === "galat" && (
                 <div className={cn("space-y-2", p.isi && "mt-2")}>

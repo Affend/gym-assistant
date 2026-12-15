@@ -43,6 +43,15 @@ def get_current_user(db: DbSession, token: Annotated[str | None, Depends(_sessio
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
+def get_admin(user: CurrentUser) -> User:
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Halaman ini khusus admin")
+    return user
+
+
+AdminUser = Annotated[User, Depends(get_admin)]
+
+
 def get_onboarded_user(user: CurrentUser) -> User:
     if user.profile is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Isi profil dulu (PUT /me/profile) sebelum memakai fitur ini")

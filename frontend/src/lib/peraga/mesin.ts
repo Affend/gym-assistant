@@ -13,6 +13,8 @@
  * Murni TypeScript tanpa React supaya bisa diuji langsung dengan Node.
  */
 
+import { DAFTAR_OTOT, TUBUH, type JenisRuas, type Sudut, type TitikRuas } from "./tubuh";
+
 export type Titik = [number, number];
 export type Pasang<T> = [T, T];
 
@@ -32,7 +34,7 @@ export type Pose = {
   /** Titik bantu untuk alat (mis. ayunan tali skipping). */
   ekstra?: Record<string, Titik>;
   /** Kalau sama di dua pose berurutan, target ini bergerak melengkung mengitari titik poros. */
-  poros?: { tangan?: Titik; kaki?: Titik };
+  poros?: { tangan?: Titik | Pasang<Titik>; kaki?: Titik };
   /** Tampak depan: panjang badan terlihat (badan condong ke/dari kamera terlihat lebih pendek). */
   badanSkala?: number;
   /** Tampak depan: panjang lengan terlihat (lengan yang menunjuk ke kamera terlihat lebih pendek). */
@@ -102,6 +104,10 @@ export type Peraga = {
   rata?: boolean;
   /** Tanpa garis lantai (mis. tampak dari atas). */
   tanpaLantai?: boolean;
+  /** Tampak depan digambar dari belakang (otot punggung & bahu belakang terlihat). */
+  dariBelakang?: boolean;
+  /** Lengan bawah & tangan ada di balik badan (mis. face pull dilihat dari belakang). */
+  tanganDiBalik?: boolean;
   /** Keterangan sudut pandang, mis. "Tampak depan". */
   catatan?: string;
   /** Indeks langkah yang dipakai sebagai gambar diam (kartu, thumbnail). Bawaan: langkah ke-2. */
@@ -111,12 +117,17 @@ export type Peraga = {
 /** Indeks langkah untuk gambar diam sebuah peraga. */
 export const langkahSampul = (p: Peraga) => Math.min(p.sampul ?? 1, p.langkah.length - 1);
 
-export type Warna = "tubuh" | "tubuhJauh" | "sorot" | "sorotJauh" | "alat" | "alatIsi" | "alatGelap" | "kabel" | "lantai";
+export type Warna =
+  | "tubuh" | "tubuhJauh" | "otot" | "ototJauh" | "garisTubuh" | "rambut"
+  | "sorot" | "sorotJauh" | "bantu" | "bantuJauh"
+  | "alat" | "alatIsi" | "alatGelap" | "kabel" | "lantai";
 
 export type Bentuk =
   | { t: "garis"; a: Titik; b: Titik; w: number; warna: Warna }
-  | { t: "bulat"; c: Titik; r: number; isi: Warna | null; garis?: Warna; w?: number }
+  | { t: "bulat"; c: Titik; r: number; isi: Warna | null; garis?: Warna; w?: number; tembus?: number }
   | { t: "poli"; p: Titik[]; isi: Warna; garis?: Warna; w?: number }
+  /** Bentuk tertutup yang melengkung halus lewat semua titik p. */
+  | { t: "lekuk"; p: Titik[]; isi: Warna; garis?: Warna; w?: number }
   | { t: "kurva"; a: Titik; k: Titik; b: Titik; w: number; warna: Warna };
 
 // --- Ukuran tubuh (satuan viewBox; tinggi berdiri ±128) ----------------------------------------
@@ -127,8 +138,8 @@ export const UKURAN = {
   badan: 38,
   lenganAtas: 22,
   lenganBawah: 20,
-  leher: 11,
-  kepala: 7.5,
+  leher: 13,
+  kepala: 7,
   telapak: 10,
   bahu: 12,
   pinggul: 7.5,
@@ -140,16 +151,7 @@ export const MATA_KAKI = LANTAI - 4;
 export const KAKI = UKURAN.paha + UKURAN.betis;
 export const LENGAN = UKURAN.lenganAtas + UKURAN.lenganBawah;
 
-const TEBAL = {
-  badan: 13,
-  lenganAtas: 7.5,
-  lenganBawah: 6.5,
-  paha: 10,
-  betis: 8,
-  telapak: 4.5,
-  leher: 5.5,
-  tangan: 3.4,
-};
+const TEBAL = { telapak: 4.5, leher: 6.4, tangan: 3.1, garis: 0.7 };
 
 // --- Matematika kecil ----------------------------------------------------------------------------
 
@@ -289,6 +291,11 @@ function lerpTitik(a: Titik, b: Titik, f: number, poros?: Titik): Titik {
 }
 
 const porosSama = (a?: Titik, b?: Titik) => (a && b && jarak(a, b) < 1e-6 ? a : undefined);
+/** Poros tangan ke-i (satu poros untuk kedua tangan, atau masing-masing). */
+const porosTangan = (p: Pose, i: 0 | 1): Titik | undefined => {
+  const t = p.poros?.tangan;
+  return t && (Array.isArray(t[0]) ? (t as Pasang<Titik>)[i] : (t as Titik));
+};
 
 function sudutTelapak(p: Pose, tampak: Peraga["tampak"]): Pasang<number> {
   const r = susun(p, tampak);
@@ -296,7 +303,7 @@ function sudutTelapak(p: Pose, tampak: Peraga["tampak"]): Pasang<number> {
 }
 
 export function campur(a: Pose, b: Pose, f: number, tampak: Peraga["tampak"]): Pose {
-  const pt = porosSama(a.poros?.tangan, b.poros?.tangan);
+  const pt = ([0, 1] as const).map((i) => porosSama(porosTangan(a, i), porosTangan(b, i)));
   const pk = porosSama(a.poros?.kaki, b.poros?.kaki);
   let telapak: Pose["telapak"];
   if (a.telapak || b.telapak) {
@@ -314,7 +321,7 @@ export function campur(a: Pose, b: Pose, f: number, tampak: Peraga["tampak"]): P
     pinggul: titik(a.pinggul, b.pinggul, f),
     badan: lerpSudut(a.badan, b.badan, f),
     kepala: lerp(a.kepala ?? (tampak === "samping" ? 8 : 0), b.kepala ?? (tampak === "samping" ? 8 : 0), f),
-    tangan: [lerpTitik(a.tangan[0], b.tangan[0], f, pt), lerpTitik(a.tangan[1], b.tangan[1], f, pt)],
+    tangan: [lerpTitik(a.tangan[0], b.tangan[0], f, pt[0]), lerpTitik(a.tangan[1], b.tangan[1], f, pt[1])],
     kaki: [lerpTitik(a.kaki[0], b.kaki[0], f, pk), lerpTitik(a.kaki[1], b.kaki[1], f, pk)],
     telapak,
     ekstra,
@@ -368,33 +375,28 @@ export function waktuLangkah(p: Peraga, i: number): number {
   return t;
 }
 
-// --- Sorot otot ----------------------------------------------------------------------------------
-
-type JenisRuas = "badan" | "lenganAtas" | "lenganBawah" | "paha" | "betis";
-
-/** Bagian ruas yang diwarnai untuk tiap otot: sisi 1 = depan, -1 = belakang, 0 = tengah. */
-const SOROT: Record<string, { ruas: JenisRuas; sisi: number; dari: number; ke: number }> = {
-  dada: { ruas: "badan", sisi: 1, dari: 0.55, ke: 0.92 },
-  perut: { ruas: "badan", sisi: 1, dari: 0.1, ke: 0.55 },
-  perut_samping: { ruas: "badan", sisi: 0, dari: 0.12, ke: 0.5 },
-  punggung_bawah: { ruas: "badan", sisi: -1, dari: 0.08, ke: 0.45 },
-  punggung_tengah: { ruas: "badan", sisi: -1, dari: 0.45, ke: 0.85 },
-  lats: { ruas: "badan", sisi: -1, dari: 0.35, ke: 0.8 },
-  trapezius: { ruas: "badan", sisi: -1, dari: 0.78, ke: 1.02 },
-  bahu_depan: { ruas: "lenganAtas", sisi: 1, dari: -0.02, ke: 0.35 },
-  bahu_samping: { ruas: "lenganAtas", sisi: 0, dari: -0.02, ke: 0.35 },
-  bahu_belakang: { ruas: "lenganAtas", sisi: -1, dari: -0.02, ke: 0.35 },
-  bisep: { ruas: "lenganAtas", sisi: 1, dari: 0.35, ke: 0.9 },
-  trisep: { ruas: "lenganAtas", sisi: -1, dari: 0.3, ke: 0.92 },
-  lengan_bawah: { ruas: "lenganBawah", sisi: 0, dari: 0.08, ke: 0.7 },
-  bokong: { ruas: "paha", sisi: -1, dari: -0.05, ke: 0.32 },
-  paha_depan: { ruas: "paha", sisi: 1, dari: 0.15, ke: 0.9 },
-  paha_belakang: { ruas: "paha", sisi: -1, dari: 0.3, ke: 0.9 },
-  betis: { ruas: "betis", sisi: -1, dari: 0.08, ke: 0.55 },
-};
+// --- Tubuh & otot --------------------------------------------------------------------------------
 
 /** Otot yang bisa disorot di manekin. */
-export const bisaDisorot = (otot: string) => otot in SOROT;
+export const bisaDisorot = (otot: string) => DAFTAR_OTOT.has(otot);
+
+/** Otot yang diwarnai: penggerak utama (terang) dan otot bantu (redup). */
+export type Sorotan = { utama: readonly string[]; bantu?: readonly string[] };
+
+const bulat1 = (n: number) => Math.round(n * 10) / 10;
+
+/** Path SVG tertutup yang melengkung halus (Catmull-Rom) lewat semua titik. */
+export function jalurLekuk(p: Titik[]): string {
+  const n = p.length;
+  let d = `M${bulat1(p[0][0])} ${bulat1(p[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [p[(i - 1 + n) % n], p[i], p[(i + 1) % n], p[(i + 2) % n]];
+    const k1 = tambah(p1, kali(kurang(p2, p0), 1 / 6));
+    const k2 = kurang(p2, kali(kurang(p3, p1), 1 / 6));
+    d += `C${[...k1, ...k2, ...p2].map(bulat1).join(" ")}`;
+  }
+  return `${d}Z`;
+}
 
 // --- Adegan --------------------------------------------------------------------------------------
 
@@ -477,7 +479,7 @@ function gambarAlat(al: Alat, r: Rangka, p: Pose, out: Bentuk[]) {
       const g = al.geser ?? [0, 0];
       const c = tambah(titikTubuh(r, p, al.di), tambah(kali(r.a, g[0]), kali(r.u, g[1])));
       const rr = al.r ?? 14;
-      out.push({ t: "bulat", c, r: rr, isi: "alatIsi", garis: "alat", w: 1.6 });
+      out.push({ t: "bulat", c, r: rr, isi: "alatIsi", garis: "alat", w: 1.6, tembus: 0.45 });
       out.push({ t: "bulat", c, r: rr * 0.68, isi: null, garis: "alatGelap", w: 1 });
       out.push({ t: "bulat", c, r: Math.max(2, rr * 0.2), isi: "alat" });
       return;
@@ -544,103 +546,132 @@ function ruas(out: Bentuk[], a: Titik, b: Titik, w: number, warna: Warna) {
   out.push({ t: "garis", a, b, w, warna });
 }
 
-function sorotRuas(
-  out: Bentuk[],
-  a: Titik,
-  b: Titik,
-  w: number,
-  n: Titik,
-  s: { sisi: number; dari: number; ke: number },
-  warna: Warna,
-  tampak: Peraga["tampak"],
-) {
-  const sisi = tampak === "depan" ? 0 : s.sisi;
-  const lebar = sisi === 0 ? w * 0.6 : w * 0.46;
-  const geser = kali(n, sisi * (w / 2 - lebar / 2));
-  out.push({ t: "garis", a: tambah(titik(a, b, s.dari), geser), b: tambah(titik(a, b, s.ke), geser), w: lebar, warna });
-}
+type Palet = { tubuh: Warna; otot: Warna; sorot: Warna; bantu: Warna };
+const DEKAT: Palet = { tubuh: "tubuh", otot: "otot", sorot: "sorot", bantu: "bantu" };
+const JAUH: Palet = { tubuh: "tubuhJauh", otot: "ototJauh", sorot: "sorotJauh", bantu: "bantuJauh" };
 
 /** Daftar bentuk yang digambar untuk satu pose (urut dari belakang ke depan). */
-export function adegan(p: Peraga, pose: Pose, sorot: readonly string[] = []): Bentuk[] {
+export function adegan(p: Peraga, pose: Pose, sorot: Sorotan = { utama: [] }): Bentuk[] {
   const r = susun(pose, p.tampak);
   const out: Bentuk[] = [];
   const alat = p.alat ?? [];
   const lapis = (l: Lapis) => alat.filter((al) => lapisAlat(al, p.tampak) === l).forEach((al) => gambarAlat(al, r, pose, out));
-  const sorotan = sorot.map((o) => SOROT[o]).filter(Boolean);
+  const sudut: Sudut = p.tampak === "samping" ? "samping" : p.dariBelakang ? "belakang" : "depan";
+  const bentuk = TUBUH[sudut];
 
-  const sorotLimb = (jenis: JenisRuas, a: Titik, b: Titik, w: number, warna: Warna) => {
-    for (const s of sorotan) if (s.ruas === jenis) sorotRuas(out, a, b, w, normalDepan(a, b), s, warna, p.tampak);
+  /** Kontur satu ruas lalu otot-ototnya; `peta` mengubah titik ruas menjadi titik layar. */
+  const daging = (jenis: JenisRuas, peta: (t: TitikRuas) => Titik, warna: Palet, kontur = bentuk[jenis].kontur) => {
+    out.push({ t: "lekuk", p: kontur.map(peta), isi: warna.tubuh, garis: "garisTubuh", w: TEBAL.garis });
+    otot(jenis, peta, warna);
   };
-  const tungkai = (i: 0 | 1, warna: Warna, warnaSorot: Warna) => {
-    ruas(out, r.pinggul[i], r.lutut[i], TEBAL.paha, warna);
-    sorotLimb("paha", r.pinggul[i], r.lutut[i], TEBAL.paha, warnaSorot);
-    ruas(out, r.lutut[i], r.mataKaki[i], TEBAL.betis, warna);
-    sorotLimb("betis", r.lutut[i], r.mataKaki[i], TEBAL.betis, warnaSorot);
-    ruas(out, r.mataKaki[i], r.jari[i], TEBAL.telapak, warna);
+  const otot = (jenis: JenisRuas, peta: (t: TitikRuas) => Titik, warna: Palet) => {
+    for (const m of bentuk[jenis].otot) {
+      const isi = sorot.utama.includes(m.otot) ? warna.sorot : sorot.bantu?.includes(m.otot) ? warna.bantu : warna.otot;
+      out.push({ t: "lekuk", p: m.p.map(peta), isi });
+    }
   };
-  const lengan = (i: 0 | 1, warna: Warna, warnaSorot: Warna) => {
-    ruas(out, r.bahu[i], r.siku[i], TEBAL.lenganAtas, warna);
-    sorotLimb("lenganAtas", r.bahu[i], r.siku[i], TEBAL.lenganAtas, warnaSorot);
-    ruas(out, r.siku[i], r.tangan[i], TEBAL.lenganBawah, warna);
-    sorotLimb("lenganBawah", r.siku[i], r.tangan[i], TEBAL.lenganBawah, warnaSorot);
-    out.push({ t: "bulat", c: r.tangan[i], r: TEBAL.tangan, isi: warna });
+  const petaRuas = (a: Titik, b: Titik, i: 0 | 1) => {
+    // Tampak depan: o positif = sisi luar, jadi sisi kiri layar dicerminkan.
+    const n = kali(normalDepan(a, b), p.tampak === "depan" && i === 1 ? -1 : 1);
+    return ([f, o]: TitikRuas) => tambah(titik(a, b, f), kali(n, o));
+  };
+
+  const tungkai = (i: 0 | 1, warna: Palet) => {
+    // Telapak dengan tumit sedikit di belakang pergelangan.
+    const mundur = p.tampak === "samping" ? titik(r.mataKaki[i], r.jari[i], -0.22) : r.mataKaki[i];
+    ruas(out, mundur, r.jari[i], TEBAL.telapak + TEBAL.garis * 2, "garisTubuh");
+    ruas(out, mundur, r.jari[i], TEBAL.telapak, warna.tubuh);
+    daging("betis", petaRuas(r.lutut[i], r.mataKaki[i], i), warna);
+    daging("paha", petaRuas(r.pinggul[i], r.lutut[i], i), warna);
+  };
+  const lenganBawah = (i: 0 | 1, warna: Palet) => {
+    daging("lenganBawah", petaRuas(r.siku[i], r.tangan[i], i), warna);
+    out.push({ t: "bulat", c: r.tangan[i], r: TEBAL.tangan, isi: warna.tubuh, garis: "garisTubuh", w: TEBAL.garis });
+  };
+  const lengan = (i: 0 | 1, warna: Palet) => {
+    if (!p.tanganDiBalik) lenganBawah(i, warna);
+    daging("lenganAtas", petaRuas(r.bahu[i], r.siku[i], i), warna);
+  };
+  const leher = () => {
+    ruas(out, r.bahuPusat, r.kepala, TEBAL.leher + TEBAL.garis * 2, "garisTubuh");
+    ruas(out, r.bahuPusat, r.kepala, TEBAL.leher, "tubuh");
   };
   const kepala = () => {
-    ruas(out, r.bahuPusat, r.kepala, TEBAL.leher, "tubuh");
-    out.push({ t: "bulat", c: r.kepala, r: UKURAN.kepala, isi: "tubuh" });
+    const k = arah(sudutDari(r.bahuPusat, r.kepala));
+    const dpn: Titik = [-k[1], k[0]];
+    const peta = ([x, y]: Titik): Titik => tambah(r.kepala, tambah(kali(dpn, x), kali(k, y)));
+    const R = UKURAN.kepala;
+    const garis: Titik[] =
+      p.tampak === "samping"
+        ? // Profil wajah: dahi, hidung, dagu, rahang, belakang kepala.
+          [[0, R], [4.6, 5.4], [6, 1.8], [7.3, -0.8], [5.8, -2], [5.6, -5], [3, -6.4], [-1.6, -4], [-5.6, -2.4], [-6.6, 2], [-4.4, 5.8]]
+        : [[0, R], [4.6, 5], [5.7, 0.6], [4.8, -4], [2, -R], [-2, -R], [-4.8, -4], [-5.7, 0.6], [-4.6, 5]];
+    out.push({ t: "lekuk", p: garis.map(peta), isi: "tubuh", garis: "garisTubuh", w: TEBAL.garis });
+    const rambut: Titik[] =
+      p.tampak === "samping"
+        ? [[0.2, R + 0.5], [4.4, 6], [5.2, 4], [1.6, 3.4], [-0.6, 0.6], [-2.4, -1.6], [-5.6, -2.2], [-7, 2], [-4.8, 6]]
+        : sudut === "belakang"
+          ? [[0, R + 0.5], [4.8, 5.2], [6, 0.6], [4.4, -3.2], [0, -3.8], [-4.4, -3.2], [-6, 0.6], [-4.8, 5.2]]
+          : [[0, R + 0.5], [4.8, 5.2], [5.9, 1.4], [4.4, 3], [0, 3.8], [-4.4, 3], [-5.9, 1.4], [-4.8, 5.2]];
+    out.push({ t: "lekuk", p: rambut.map(peta), isi: "rambut" });
   };
 
   if (!p.tanpaLantai) out.push({ t: "garis", a: [-2000, LANTAI + 0.8], b: [2000, LANTAI + 0.8], w: 1.6, warna: "lantai" });
   lapis("belakang");
 
   if (p.tampak === "samping") {
-    lengan(1, "tubuhJauh", "sorotJauh");
-    tungkai(1, "tubuhJauh", "sorotJauh");
+    lengan(1, JAUH);
+    tungkai(1, JAUH);
     lapis("tengah");
-    // Badan = dua ruas lewat titik tengah, supaya bisa melengkung (arch); lurus kalau lengkung 0.
-    ruas(out, r.pinggulPusat, r.tengahBadan, TEBAL.badan, "tubuh");
-    ruas(out, r.tengahBadan, r.bahuPusat, TEBAL.badan, "tubuh");
-    for (const s of sorotan) {
-      if (s.ruas !== "badan") continue;
-      // Rentang sorot (0 = pinggul, 1 = bahu) dibagi ke dua ruas badan.
-      if (s.dari < 0.5)
-        sorotRuas(out, r.pinggulPusat, r.tengahBadan, TEBAL.badan, r.a,
-          { ...s, dari: s.dari * 2, ke: Math.min(1, s.ke * 2) }, "sorot", p.tampak);
-      if (s.ke > 0.5)
-        sorotRuas(out, r.tengahBadan, r.bahuPusat, TEBAL.badan, r.a,
-          { ...s, dari: Math.max(0, s.dari * 2 - 1), ke: s.ke * 2 - 1 }, "sorot", p.tampak);
-    }
-    tungkai(0, "tubuh", "sorot");
+    leher();
     kepala();
-    lengan(0, "tubuh", "sorot");
+    // Sumbu badan berbentuk parabola lewat titik tengah, supaya bisa melengkung (arch).
+    // Puncaknya sedikit di bawah dada (60% dari pinggul), bukan di perut.
+    const lengkung = kurang(r.tengahBadan, tengah(r.pinggulPusat, r.bahuPusat));
+    daging("badan", ([f, o]) => {
+      const g = Math.max(0, Math.min(1, f));
+      return tambah(tambah(titik(r.pinggulPusat, r.bahuPusat, f), kali(lengkung, (g ** 1.5 * (1 - g)) / 0.186)), kali(r.a, o));
+    }, DEKAT);
+    tungkai(0, DEKAT);
+    lengan(0, DEKAT);
   } else {
-    // Duduk V (lutut terangkat): tungkai lebih dekat ke kamera daripada badan.
-    const tungkaiDepan = !!pose.lututAtas;
-    if (!tungkaiDepan) {
-      tungkai(0, "tubuh", "sorot");
-      tungkai(1, "tubuh", "sorot");
+    const badan = () => {
+      const peta = (s: 1 | -1) => ([f, o]: TitikRuas) => tambah(titik(r.pinggulPusat, r.bahuPusat, f), kali(r.a, o * s));
+      const kanan = bentuk.badan.kontur;
+      const utuh = [...kanan, ...kanan.map(([f, o]): TitikRuas => [f, -o]).reverse()];
+      daging("badan", peta(1), DEKAT, utuh);
+      otot("badan", peta(-1), DEKAT);
+    };
+    const kaki = () => {
+      tungkai(0, DEKAT);
+      tungkai(1, DEKAT);
+    };
+    if (p.tanganDiBalik) {
+      lenganBawah(0, DEKAT);
+      lenganBawah(1, DEKAT);
     }
-    const atas = kali(r.u, 1.5);
-    out.push({
-      t: "poli",
-      p: [tambah(r.bahu[0], atas), tambah(r.bahu[1], atas), r.pinggul[1], r.pinggul[0]],
-      isi: "tubuh",
-      garis: "tubuh",
-      w: 7,
-    });
-    for (const s of sorotan)
-      if (s.ruas === "badan") {
-        out.push({ t: "garis", a: titik(r.pinggulPusat, r.bahuPusat, s.dari), b: titik(r.pinggulPusat, r.bahuPusat, Math.min(0.95, s.ke)), w: 13, warna: "sorot" });
-      }
-    kepala();
-    if (tungkaiDepan) {
-      tungkai(0, "tubuh", "sorot");
-      tungkai(1, "tubuh", "sorot");
+    if (sudut === "belakang") {
+      // Dari belakang: kepala di balik bahu, bokong di depan badan.
+      leher();
+      kepala();
+      badan();
+      kaki();
+    } else if (pose.lututAtas) {
+      // Duduk V (lutut terangkat): tungkai lebih dekat ke kamera daripada badan.
+      leher();
+      badan();
+      kepala();
+      kaki();
+    } else {
+      kaki();
+      leher();
+      badan();
+      kepala();
     }
     // Bantalan mesin (mis. pec deck) ada di antara badan dan lengan.
     lapis("tengah");
-    lengan(0, "tubuh", "sorot");
-    lengan(1, "tubuh", "sorot");
+    lengan(0, DEKAT);
+    lengan(1, DEKAT);
   }
   lapis("depan");
   return out;
@@ -672,7 +703,7 @@ export function bingkai(p: Peraga, rasio = 4 / 3, jeda = 10): [number, number, n
         muat(b.a, b.w / 2);
         muat(b.b, b.w / 2);
       } else if (b.t === "bulat") muat(b.c, b.r);
-      else if (b.t === "poli") b.p.forEach((q) => muat(q, (b.w ?? 0) / 2));
+      else if (b.t === "poli" || b.t === "lekuk") b.p.forEach((q) => muat(q, (b.w ?? 0) / 2));
       else {
         muat(b.a, b.w);
         muat(b.b, b.w);

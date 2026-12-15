@@ -8,6 +8,7 @@ import type {
   AwakeningIn,
   AwakeningOut,
   DaftarProgram,
+  DaftarUserAdmin,
   Gerakan,
   Hadiah,
   Jadwal,
@@ -16,6 +17,7 @@ import type {
   ProfileUbah,
   ProgresProgram,
   Quest,
+  RingkasanAdmin,
   SaranProgram,
   Sesi,
   SesiRingkas,
@@ -23,6 +25,7 @@ import type {
   SetLatihan,
   Status,
   User,
+  UserAdmin,
   XpEvent,
 } from "@/lib/types";
 import { useTerimaHadiah } from "@/components/system/notifikasi";
@@ -42,6 +45,7 @@ export const kunci = {
   program: ["program"] as const,
   gerakan: ["exercises"] as const,
   percakapan: ["chat", "percakapan"] as const,
+  admin: ["admin"] as const,
 };
 
 /** User yang login, atau `null` kalau belum login / sesi kedaluwarsa. */
@@ -310,5 +314,31 @@ export function useHapusPercakapan() {
   return useMutation({
     mutationFn: (id: string) => api(`/chat/conversations/${id}`, { method: "DELETE" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: kunci.percakapan }),
+  });
+}
+
+// --- Admin -------------------------------------------------------------------------------
+
+export function useRingkasanAdmin() {
+  return useQuery({
+    queryKey: [...kunci.admin, "ringkasan"],
+    queryFn: ({ signal }) => api<RingkasanAdmin>("/admin/ringkasan", { signal }),
+  });
+}
+
+/** Lewat POST supaya nama/email yang dicari tidak masuk URL. */
+export function useDaftarUserAdmin(cari: string, halaman: number) {
+  return useQuery({
+    queryKey: [...kunci.admin, "users", cari, halaman],
+    queryFn: ({ signal }) => api<DaftarUserAdmin>("/admin/users/cari", { body: { cari, halaman }, signal }),
+    placeholderData: (lama) => lama,
+  });
+}
+
+export function useBuatUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { nama: string; email: string; password: string }) => api<UserAdmin>("/admin/users", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: kunci.admin }),
   });
 }

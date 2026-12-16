@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import { Pause, Play } from "lucide-react";
 import { useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 
 import { labelOtot } from "@/lib/gerakan";
@@ -22,7 +23,16 @@ import {
   type Sorotan,
   type Warna,
 } from "@/lib/peraga/mesin";
+import { punya3D } from "@/lib/peraga3d/gerakan";
 import type { OtotGerakan } from "@/lib/types";
+
+// three.js baru diunduh saat tombol 3D ditekan.
+const Peraga3D = dynamic(() => import("./peraga-3d"), {
+  ssr: false,
+  loading: () => (
+    <div className="grid aspect-4/3 w-full animate-pulse place-items-center text-sm text-muted-foreground">Memuat 3D...</div>
+  ),
+});
 
 /**
  * Peraga gerakan: manekin 2D beranimasi (dibuat sendiri dari pose kunci, bukan video/foto).
@@ -276,6 +286,7 @@ export function PeragaGerakan({
   const kurangiGerak = useReducedMotion();
   const [pilihan, setPilihan] = useState<boolean | null>(null);
   const [lambat, setLambat] = useState(false);
+  const [tigaD, setTigaD] = useState(false);
   const [ref, terlihat] = useTerlihat<HTMLDivElement>();
   const main = pilihan ?? !kurangiGerak;
   const total = p ? durasi(p) : 1;
@@ -289,21 +300,43 @@ export function PeragaGerakan({
 
   return (
     <figure className={cn("space-y-3", className)}>
+      {punya3D(nama) && (
+        <div className="flex w-fit rounded-sm border border-border p-0.5" role="group" aria-label="Tampilan peraga">
+          {[false, true].map((x) => (
+            <button
+              key={String(x)}
+              type="button"
+              aria-pressed={tigaD === x}
+              onClick={() => setTigaD(x)}
+              className={cn(
+                "h-8 rounded-[2px] px-4 text-xs font-semibold transition-colors",
+                tigaD === x ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {x ? "3D" : "2D"}
+            </button>
+          ))}
+        </div>
+      )}
       <div ref={ref} className="relative overflow-hidden rounded-md border border-border bg-(--peraga-latar)">
-        <Svg
-          nama={nama}
-          p={p}
-          pose={pose}
-          sorot={sorot}
-          judul={`Peraga gerakan ${nama}`}
-          className="block aspect-4/3 w-full"
-        />
+        {tigaD ? (
+          <Peraga3D nama={nama} pose={pose} sorot={sorot} />
+        ) : (
+          <Svg
+            nama={nama}
+            p={p}
+            pose={pose}
+            sorot={sorot}
+            judul={`Peraga gerakan ${nama}`}
+            className="block aspect-4/3 w-full"
+          />
+        )}
         {p.catatan && (
           <span className="absolute top-2 left-2 rounded-sm bg-background/75 px-2 py-0.5 text-[11px] text-muted-foreground">
             {p.catatan}
           </span>
         )}
-        <div className="absolute right-2 bottom-2 flex gap-1">
+        <div className={cn("absolute right-2 flex gap-1", tigaD ? "top-2" : "bottom-2")}>
           <button
             type="button"
             onClick={() => setLambat((x) => !x)}

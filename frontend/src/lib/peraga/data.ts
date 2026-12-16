@@ -390,14 +390,34 @@ export const PERAGA: Record<string, Peraga> = {
     tampak: "samping",
     sampul: 0,
     alat: [BAR],
-    langkah: rep(
-      // Pinggul sedikit lebih tinggi dari lutut, bahu tepat di atas bar, punggung lurus.
-      pose([97, 118], -25, [129, 145], [124, MATA_KAKI], { telapak: [0, 0], kepala: -6 }),
-      "Turunkan bar menyusuri paha & tulang kering, punggung tetap lurus · tarik napas",
-      berdiri({ x: 122, tangan: (b) => geser(b, 1, 43) }),
-      "Dorong lantai, berdiri tegak sambil menarik bar dekat badan · buang napas",
-      { a: 1.6, b: 1.3, tahanB: 0.5 },
-    ),
+    langkah: [
+      {
+        // Posisi awal: lutut menekuk dalam, pinggul turun dekat bar, dada naik, bahu di atas bar.
+        pose: pose([98, 125], -37, [129, 145], [124, MATA_KAKI], { telapak: [0, 0], kepala: -2 }),
+        label: "Lewat lutut, tekuk lutut sampai bar di lantai · pinggul turun, dada naik, punggung lurus",
+        detik: 0.9,
+        tahan: 0.8,
+      },
+      {
+        // Bar setinggi lutut: tulang kering tegak, sudut punggung hampir tidak berubah.
+        pose: pose([102, 104.5], -42, [131, 120], [124, MATA_KAKI], { telapak: [0, 0], kepala: 0 }),
+        label: "Dorong lantai dengan kaki · dada dan pinggul naik bersamaan",
+        detik: 0.9,
+        tahan: 0.1,
+      },
+      {
+        pose: berdiri({ x: 122, tangan: (b) => geser(b, 8, 41) }),
+        label: "Dorong pinggul maju sampai berdiri tegak, kencangkan bokong · buang napas",
+        detik: 0.8,
+        tahan: 0.6,
+      },
+      {
+        pose: pose([102, 104.5], -42, [131, 120], [124, MATA_KAKI], { telapak: [0, 0], kepala: 0 }),
+        label: "Dorong pinggul ke belakang dulu, bar menyusuri paha · tarik napas",
+        detik: 1,
+        tahan: 0.1,
+      },
+    ],
   },
   "Lat Pulldown": (() => {
     const pinggul: Titik = [110, 118];
@@ -513,7 +533,7 @@ export const PERAGA: Record<string, Peraga> = {
     langkah: rep(
       squatPose([121, BERDIRI_Y], -86),
       "Dorong lantai sampai berdiri tegak · buang napas",
-      squatPose([103, 124], -50),
+      squatPose([105, 128], -52),
       "Turun: pinggul ke belakang-bawah sampai paha sejajar lantai, lutut searah jari · tarik napas",
       { a: 1.1, b: 1.6 },
     ),

@@ -39,6 +39,7 @@ frontend/            Next.js 16 (App Router) + TypeScript + Tailwind + shadcn/ui
   src/lib/pose/        aturan koreksi form: sudut sendi, hitung rep, pesan koreksi (tanpa DOM)
   src/lib/peraga/      peraga gerakan: mesin manekin 2D (IK, animasi pose kunci) + data pose 52 gerakan;
                        tubuh.ts = bentuk badan dan tiap otot
+  src/lib/peraga3d/    peraga 3D (three.js): badan berotot dari kode, alat, kamera; memakai pose peraga 2D
   src/lib/suara.ts     suara AI (dibuka lewat ketukan supaya jalan di iPhone)
   src/lib/toko.ts      data contoh produk & gym partner
   scripts/siapkan-mediapipe.mjs  salin WebAssembly + unduh model pose (otomatis sebelum dev/build)
@@ -150,7 +151,9 @@ putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → ma
 - **Latihan** — mulai sesi sesuai jadwal, catat set (rep × beban atau durasi), riwayat sesi
 - **Gerakan** — katalog 52 gerakan: **peraga beranimasi** tiap gerakan (manekin 2D berotot buatan sendiri, otot
   utama biru terang dan otot bantu biru muda, bisa dijeda / diputar 0,5×, gambar diam tiap fase), peta otot + perkiraan persen tiap
-  otot, teknik, kesalahan umum, dan tombol cek form pakai kamera. `/gerakan?g=<id>` langsung membuka detail
+  otot, teknik, kesalahan umum, dan tombol cek form pakai kamera. `/gerakan?g=<id>` langsung membuka detail.
+  Deadlift, Squat, dan Bench Press punya tampilan **3D** (tombol 2D/3D) yang bisa diputar; three.js baru
+  diunduh saat tombolnya ditekan. Tambah gerakan lain di `frontend/src/lib/peraga3d/gerakan.ts`
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
 - **Toko** — suplemen & gym partner. **Masih contoh**: merek, harga, dan promo fiktif, keranjang disimpan di
   browser, belum ada pembayaran. Ganti isinya di `frontend/src/lib/toko.ts`

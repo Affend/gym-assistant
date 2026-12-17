@@ -26,6 +26,10 @@ if TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = TEST_DATABASE_URL
     os.environ["JWT_SECRET"] = "secret-khusus-tes-" + "x" * 32
     os.environ["COOKIE_SECURE"] = "false"
+    # Nilai palsu: tes tidak pernah menghubungi Google (penukaran kodenya diganti versi palsu).
+    os.environ["GOOGLE_CLIENT_ID"] = "klien-tes"
+    os.environ["GOOGLE_CLIENT_SECRET"] = "bukan-rahasia"
+    os.environ["PUBLIC_URL"] = "http://localhost:3000"
 
 
 @pytest.fixture(autouse=True)
@@ -82,7 +86,7 @@ def client(database):
     from app.main import app
 
     with database.begin() as conn:
-        conn.execute(text("TRUNCATE users CASCADE"))
+        conn.execute(text("TRUNCATE users, batas_percobaan CASCADE"))
     with TestClient(app) as c:
         yield c
 

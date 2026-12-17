@@ -3,6 +3,7 @@ Konfigurasi backend — dibaca dari environment variable atau file backend/.env.
 Salin backend/.env.example menjadi backend/.env lalu isi nilainya.
 """
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -50,18 +51,53 @@ class Settings(BaseSettings):
     # Kunci rahasia untuk menandatangani token login (minimal 32 karakter).
     jwt_secret: str | None = None
     jwt_expire_hours: int = 24 * 7
-    # True saat production (HTTPS). False di localhost karena belum HTTPS.
+    # Sesi admin dibuat lebih pendek karena bisa melihat data semua orang.
+    jwt_expire_hours_admin: int = 12
+    # True saat production (HTTPS). Di Vercel selalu dianggap True (lihat cookie_aman).
     cookie_secure: bool = False
+
+    # --- Masuk dengan Google (opsional) --- kosong = tombolnya tidak muncul.
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    # Alamat yang dibuka user, mis. https://gymku.com. Kosong = otomatis domain production Vercel
+    # (atau http://localhost:3000 di komputer sendiri).
+    public_url: str | None = None
 
     # Alamat frontend yang boleh memanggil API (format JSON list di .env).
     cors_origins: list[str] = ["http://localhost:3000"]
 
-    @field_validator("database_url")
+    @field_validator("database_url", "google_client_id", "google_client_secret", "public_url")
     @classmethod
     def _kosong_jadi_none(cls, v: str | None) -> str | None:
         if v is None:
             return None
         return v.strip() or None
+
+    @property
+    def di_vercel(self) -> bool:
+        return bool(os.environ.get("VERCEL"))
+
+    @property
+    def cookie_aman(self) -> bool:
+        """Cookie hanya lewat HTTPS. Di Vercel dipaksa aktif supaya tidak bisa lupa diatur."""
+        return self.cookie_secure or self.di_vercel
+
+    @property
+    def google_aktif(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def alamat_publik(self) -> str:
+        if self.public_url:
+            return self.public_url.rstrip("/")
+        if domain := os.environ.get("VERCEL_PROJECT_PRODUCTION_URL"):
+            return f"https://{domain}"
+        return "http://localhost:3000"
+
+    @property
+    def asal_tepercaya(self) -> set[str]:
+        """Origin yang boleh mengirim perubahan data (selain domain API itu sendiri)."""
+        return {*(a.rstrip("/") for a in self.cors_origins), self.alamat_publik}
 
     @property
     def ollama_headers(self) -> dict[str, str]:

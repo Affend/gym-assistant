@@ -1,6 +1,7 @@
 """Panggilan ke Ollama: chat (streaming) dan output JSON terstruktur."""
 
 import json
+import logging
 import re
 from collections.abc import Iterator
 
@@ -11,8 +12,17 @@ from app.services.prompts import build_messages
 from app.services.retrieval import catatan_untuk
 
 
+log = logging.getLogger("gym.ai")
+
+
 class OllamaError(RuntimeError):
     """Pesan error yang aman ditampilkan ke user."""
+
+
+def _galat(rinci: str, umum: str = "AI Buddy sedang tidak bisa dihubungi. Coba lagi nanti ya.") -> OllamaError:
+    """Rincian teknis (alamat server AI, isi error) hanya untuk log; di production user melihat pesan umum."""
+    log.warning("%s", rinci)
+    return OllamaError(umum if get_settings().di_vercel else rinci)
 
 
 # Huruf Tionghoa/Jepang/Korea + tanda baca lebar penuh ("，"). Model Qwen kadang tiba-tiba
@@ -28,18 +38,18 @@ def _post(payload: dict, *, stream: bool) -> requests.Response:
             f"{s.ollama_url}/api/chat", json=payload, headers=s.ollama_headers, stream=stream, timeout=(5, 120)
         )
     except requests.ConnectionError as e:
-        raise OllamaError(
+        raise _galat(
             f"Ollama tidak bisa dihubungi di {s.ollama_url}. "
             "Pastikan Ollama jalan (ikon di system tray Windows, atau jalankan: ollama serve)."
         ) from e
     except requests.Timeout as e:
         raise OllamaError("Ollama terlalu lama merespons. Coba lagi sebentar.") from e
     if r.status_code == 404:
-        raise OllamaError(
+        raise _galat(
             f"Model '{payload['model']}' belum ada di Ollama. Buat dulu dari root proyek: python ai/finetune.py"
         )
     if not r.ok:
-        raise OllamaError(f"Ollama error {r.status_code}: {r.text[:200]}")
+        raise _galat(f"Ollama error {r.status_code}: {r.text[:200]}")
     return r
 
 
@@ -55,7 +65,7 @@ def stream_chat(messages: list[dict], options: dict | None = None) -> Iterator[s
                     continue
                 chunk = json.loads(line)
                 if "error" in chunk:
-                    raise OllamaError(f"Ollama error: {chunk['error']}")
+                    raise _galat(f"Ollama error: {chunk['error']}")
                 potongan = chunk.get("message", {}).get("content", "")
                 if nyasar := _HURUF_NYASAR.search(potongan):
                     if bersih := potongan[: nyasar.start()].rstrip():

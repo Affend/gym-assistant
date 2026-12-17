@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.db import DatabaseNotConfigured, get_sessionmaker
 from app.models import User
-from app.security import COOKIE_NAME, decode_access_token
+from app.security import COOKIE_NAME, Sesi, decode_access_token
 
 # auto_error=False supaya kita yang mengatur pesan error 401.
 _session_cookie = APIKeyCookie(name=COOKIE_NAME, auto_error=False, description="Diisi otomatis setelah POST /auth/login")
@@ -27,16 +27,23 @@ def get_db() -> Iterator[Session]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def get_current_user(db: DbSession, token: Annotated[str | None, Depends(_session_cookie)]) -> User:
-    belum_login = HTTPException(status.HTTP_401_UNAUTHORIZED, "Belum login atau sesi sudah habis")
-    if not token:
-        raise belum_login
-    user_id = decode_access_token(token)
-    if user_id is None:
-        raise belum_login
-    user = db.get(User, user_id)
+def get_sesi(token: Annotated[str | None, Depends(_session_cookie)]) -> Sesi | None:
+    return decode_access_token(token) if token else None
+
+
+SesiLogin = Annotated[Sesi | None, Depends(get_sesi)]
+
+
+def user_dari_sesi(db: Session, sesi: Sesi | None) -> User | None:
+    user = db.get(User, sesi.user_id) if sesi else None
+    # Versi berbeda = sesi sudah dibatalkan (keluar dari semua perangkat / ganti password).
+    return user if user is not None and user.sesi_versi == sesi.versi else None
+
+
+def get_current_user(db: DbSession, sesi: SesiLogin) -> User:
+    user = user_dari_sesi(db, sesi)
     if user is None:
-        raise belum_login
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Belum login atau sesi sudah habis")
     return user
 
 

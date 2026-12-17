@@ -152,8 +152,8 @@ putus; tanpa kamera tes bisa dilewati) → Rank E, Level 1, dan stat awal → ma
 - **Gerakan** — katalog 52 gerakan: **peraga beranimasi** tiap gerakan (manekin 2D berotot buatan sendiri, otot
   utama biru terang dan otot bantu biru muda, bisa dijeda / diputar 0,5×, gambar diam tiap fase), peta otot + perkiraan persen tiap
   otot, teknik, kesalahan umum, dan tombol cek form pakai kamera. `/gerakan?g=<id>` langsung membuka detail.
-  Deadlift, Squat, dan Bench Press punya tampilan **3D** (tombol 2D/3D) yang bisa diputar; three.js baru
-  diunduh saat tombolnya ditekan. Tambah gerakan lain di `frontend/src/lib/peraga3d/gerakan.ts`
+  Semua gerakan punya tampilan **3D** (tombol 2D/3D) yang bisa diputar; three.js baru
+  diunduh saat tombolnya ditekan. Pengaturan tiap gerakan ada di `frontend/src/lib/peraga3d/gerakan.ts`
 - **Jadwal** — program mingguan Senin–Minggu; jumlah set mengikuti batas rank
 - **Toko** — suplemen & gym partner. **Masih contoh**: merek, harga, dan promo fiktif, keranjang disimpan di
   browser, belum ada pembayaran. Ganti isinya di `frontend/src/lib/toko.ts`
@@ -296,7 +296,57 @@ Email yang sudah terdaftar langsung dijadikan admin tanpa mengubah password. Cab
 `python -m scripts.buat_admin --cabut`. Database yang dipakai mengikuti `DATABASE_URL` di `backend/.env`.
 Jalankan `init_db` **sebelum** deploy kode ini, karena login membaca kolom tersebut.
 
+## Masuk dengan Google
+
+Opsional: selama `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` kosong, tombolnya tidak muncul.
+
+1. Buka [Google Cloud Console](https://console.cloud.google.com/) → buat project → **Google Auth Platform**.
+2. Isi **Branding** (nama aplikasi, email) dan **Audience** = *External*. Di **Data Access** cukup `openid`,
+   `email`, `profile`. Selama statusnya *Testing* hanya email di daftar *Test users* yang bisa masuk;
+   tekan **Publish app** supaya semua orang bisa.
+3. **Clients → Create client → Web application**, lalu isi **Authorized redirect URIs**, harus persis sama:
+   - `https://DOMAIN-KAMU/api/auth/google/callback`
+   - `http://localhost:3000/api/auth/google/callback` (kalau mau mencoba di komputer sendiri)
+4. Simpan Client ID dan Client secret di Environment Variables Vercel (atau `backend/.env`), isi juga
+   `PUBLIC_URL`, lalu redeploy. Client secret jangan dikirim lewat chat atau di-commit.
+
+Di **Branding**, isi *Application home page* = `https://DOMAIN-KAMU/beranda` dan *Privacy policy link* =
+`https://DOMAIN-KAMU/privasi`. Logo ada di `branding/logo-120.png`; supaya logo dan nama aplikasi tampil di layar izin,
+Google meminta verifikasi merek (termasuk bukti kepemilikan domain lewat Search Console).
+
+Aturannya:
+- Email Google yang belum terdaftar → akun baru (tanpa password), lanjut ke Awakening.
+- Email Gmail/Workspace yang **sudah** terdaftar dengan password → masuk ke akun itu, tapi password lamanya
+  dihapus dan perangkat lain keluar. Pendaftaran di sini tidak memverifikasi email, jadi bisa saja orang lain yang
+  mendaftarkannya duluan. Password baru bisa dibuat di **Profil → Keamanan Akun**.
+- Supaya password tetap dipakai: masuk dengan password dulu, lalu **Profil → Keamanan Akun → Sambungkan**.
+  Cara ini wajib untuk akun admin dan email di luar Gmail/Workspace.
+- Google menolak login dari browser di dalam aplikasi lain (WhatsApp, Instagram) — buka lewat Safari/Chrome.
+
+## Halaman publik
+
+`/beranda` (pengunjung tanpa login yang membuka `/` diarahkan ke sini) dan `/privasi`. Isi Kebijakan Privasi harus selalu
+sesuai dengan yang dilakukan aplikasi: kalau menambah data atau layanan baru, perbarui
+`frontend/src/app/(publik)/privasi/page.tsx` beserta tanggalnya.
+
+## Keamanan
+
+| Ancaman | Penangkal |
+|---|---|
+| Menebak password | 8 percobaan / 15 menit per akun + IP, 60 / jam per akun, 60 / 15 menit per IP; password pasaran ditolak |
+| Daftar massal, boros AI | 20 pendaftaran / jam per IP; Buddy 12 pesan / menit dan 300 / hari per user |
+| HP hilang, sesi dicuri | **Keluar semua** dan ganti password membatalkan semua sesi; sesi admin hanya 12 jam |
+| Situs lain mengirim perintah (CSRF) | perubahan data hanya diterima dari domain sendiri (`app/middleware.py`) |
+| Skrip titipan, bingkai palsu | Content Security Policy dan header lain di `frontend/next.config.ts` |
+| Database dibuka langsung | RLS aktif tanpa policy di semua tabel Supabase |
+
+Angka pembatas ada di `backend/app/services/pembatas.py`; hitungannya di tabel `batas_percobaan` (email & IP hanya
+disimpan sebagai HMAC). Di production `/docs` dimatikan dan pesan galat AI tidak menampilkan alamat server.
+Belum ada: verifikasi email dan lupa password lewat email (butuh layanan pengirim email), serta login dua langkah.
+
 ## Deploy ke Vercel (beta)
+
+> Ada migrasi baru? Jalankan `python -m scripts.init_db` ke database production **sebelum** deploy kodenya.
 
 `vercel.json` di folder utama mendefinisikan dua service dalam satu project: `frontend` (Next.js) melayani
 semua halaman, `backend` (FastAPI) melayani `/api/*` (awalan `/api` dibuang sebelum sampai ke FastAPI).
@@ -317,7 +367,10 @@ otomatis dari `vercel.json`.
 |---|---|
 | `DATABASE_URL` | URI Supabase, sebaiknya **Transaction pooler** (port 6543) |
 | `JWT_SECRET` | kunci acak ≥ 32 karakter (boleh sama dengan `backend/.env`) |
-| `COOKIE_SECURE` | `true` |
+| `COOKIE_SECURE` | `true` (di Vercel selalu dianggap `true`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | opsional, untuk login Google (lihat [Masuk dengan Google](#masuk-dengan-google)) |
+| `PUBLIC_URL` | alamat yang dibuka user, mis. `https://gymku.vercel.app` (tanpa `/` di akhir) |
+| `NEXT_PUBLIC_EMAIL_KONTAK` | email kontak yang tampil untuk umum di Kebijakan Privasi |
 | `OLLAMA_URL` | alamat tunnel, mis. `https://xxxx.trycloudflare.com` |
 | `OLLAMA_API_KEY` | kunci acak — **sama persis** dengan yang dipakai gerbang di laptop |
 | `OLLAMA_MODEL` | `gymbot` |
@@ -325,6 +378,19 @@ otomatis dari `vercel.json`.
 
 Buat kunci acak dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Setelah env var
 diubah, deploy ulang (Deployments → ⋯ → Redeploy) supaya nilainya terpakai.
+
+### Domain sendiri & Cloudflare
+
+Tidak perlu server sendiri. Alamat `*.vercel.app` milik Vercel, jadi tidak bisa dipasang di Cloudflare; yang bisa
+adalah domain milikmu (beli di Vercel, Cloudflare, atau registrar lain):
+
+1. Vercel → Project → **Settings → Domains** → tambahkan domainnya, catat DNS record yang diminta.
+2. Cloudflare → tambahkan domain, arahkan nameserver ke Cloudflare, lalu buat DNS record tadi.
+3. Pakai mode **DNS only** (awan abu-abu). HTTPS dan perlindungan DDoS sudah ditangani Vercel. Kalau proxy
+   (awan oranye) dinyalakan, semua pengunjung terlihat memakai IP Cloudflare sehingga pembatas per IP ikut meleset.
+4. Ubah `PUBLIC_URL` di Vercel, tambahkan redirect URI domain baru di Google, lalu redeploy.
+
+Domain yang sama bisa dipakai untuk *named tunnel* Ollama, jadi `OLLAMA_URL` tidak berganti-ganti lagi.
 
 ### 3. Buka gymbot di laptop
 

@@ -1,5 +1,6 @@
 """Halaman admin: ringkasan, data pengguna, dan membuat akun pengguna baru. Semua wajib admin."""
 
+import logging
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, status
@@ -14,6 +15,7 @@ from app.schemas.profile import hitung_usia
 from app.security import hash_password
 from app.services.profile import hari_ini
 
+log = logging.getLogger("gym.keamanan")
 router = APIRouter(prefix="/admin", tags=["admin"])
 
 
@@ -95,7 +97,7 @@ def cari_user(body: CariUserIn, _: AdminUser, db: DbSession):
 
 
 @router.post("/users", status_code=status.HTTP_201_CREATED, response_model=UserAdminOut)
-def buat_user(body: BuatUserIn, _: AdminUser, db: DbSession):
+def buat_user(body: BuatUserIn, admin: AdminUser, db: DbSession):
     """Buat akun pengguna biasa. Sesi login admin tidak berubah."""
     user = User(email=body.email, password_hash=hash_password(body.password), nama=body.nama)
     user.stats = PlayerStats()
@@ -105,4 +107,5 @@ def buat_user(body: BuatUserIn, _: AdminUser, db: DbSession):
     except IntegrityError:
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Email sudah terdaftar")
+    log.info("admin %s membuat akun %s", admin.id, user.id)
     return _out(db.execute(_query_user().where(User.id == user.id)).one())

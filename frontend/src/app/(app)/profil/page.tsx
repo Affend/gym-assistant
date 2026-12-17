@@ -3,6 +3,7 @@
 import { CalendarDays, Flame, LogOut, Trophy, UserRound } from "lucide-react";
 
 import { GerbangApp } from "@/components/gerbang-app";
+import { KeamananAkun } from "@/components/keamanan-akun";
 import { JudulHalaman } from "@/components/system/judul";
 import { KoneksiTerputus, MemuatSistem } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
@@ -61,6 +62,7 @@ function IsiProfil() {
       </div>
       <FokusLatihan profil={profil.data} />
       <DataTubuh profil={profil.data} />
+      <KeamananAkun me={me} />
     </>
   );
 }

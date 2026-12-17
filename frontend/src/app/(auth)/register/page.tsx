@@ -9,6 +9,7 @@ import { z } from "zod";
 
 import { Field } from "@/components/system/field";
 import { PesanGalat, SystemPanel } from "@/components/system/panel";
+import { MasukGoogle } from "@/components/tombol-google";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, ApiError } from "@/lib/api";
@@ -56,6 +57,7 @@ export default function RegisterPage() {
 
   return (
     <SystemPanel judul="Registrasi Baru">
+      <MasukGoogle />
       <form onSubmit={form.handleSubmit((v) => daftar.mutate(v))} className="space-y-4" noValidate>
         <Field id="nama" label="Nama panggilan" error={errors.nama?.message}>
           <Input id="nama" autoComplete="nickname" aria-invalid={!!errors.nama} {...form.register("nama")} />

@@ -1,4 +1,5 @@
 import { Dumbbell, MessageCircleHeart, ScrollText, TrendingUp } from "lucide-react";
+import Link from "next/link";
 
 import { Logo } from "@/components/brand";
 
@@ -35,7 +36,16 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           ))}
         </ul>
       </div>
-      <div className="mx-auto w-full max-w-sm">{children}</div>
+      <div className="mx-auto w-full max-w-sm">
+        {children}
+        <p className="mt-4 text-center text-xs text-muted-foreground">
+          Dengan masuk atau mendaftar, kamu menyetujui{" "}
+          <Link href="/privasi" className="underline underline-offset-4 hover:text-foreground">
+            Kebijakan Privasi
+          </Link>
+          .
+        </p>
+      </div>
     </main>
   );
 }

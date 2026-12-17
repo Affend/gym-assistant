@@ -320,7 +320,7 @@ export function PeragaGerakan({
       )}
       <div ref={ref} className="relative overflow-hidden rounded-md border border-border bg-(--peraga-latar)">
         {tigaD ? (
-          <Peraga3D nama={nama} pose={pose} sorot={sorot} />
+          <Peraga3D nama={nama} p={p} waktu={t} sorot={sorot} />
         ) : (
           <Svg
             nama={nama}
@@ -331,7 +331,7 @@ export function PeragaGerakan({
             className="block aspect-4/3 w-full"
           />
         )}
-        {p.catatan && (
+        {p.catatan && !tigaD && (
           <span className="absolute top-2 left-2 rounded-sm bg-background/75 px-2 py-0.5 text-[11px] text-muted-foreground">
             {p.catatan}
           </span>

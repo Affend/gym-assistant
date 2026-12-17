@@ -24,6 +24,7 @@ from app.models import ChatConversation, ChatMessage
 from app.schemas.chat import ChatIn, ConversationDetail, ConversationOut, MessageOut
 from app.services.ai import OllamaError, stream_chat
 from app.services.jadwal import ringkas_jadwal
+from app.services.pembatas import CHAT_HARI, CHAT_MENIT, batasi
 from app.services.profile import konteks_user
 from app.services.prompts import build_messages
 from app.services.retrieval import catatan_untuk
@@ -59,6 +60,7 @@ def _simpan_jawaban(conversation_id: uuid.UUID, isi: str) -> int:
 @router.post("/stream")
 def chat_stream(body: ChatIn, user: CurrentUser, db: DbSession):
     """Kirim pesan ke Buddy. Buddy tahu profil, level, program, dan latihan terakhirmu."""
+    batasi(db, (CHAT_MENIT, str(user.id)), (CHAT_HARI, str(user.id)), pesan="Buddy perlu napas dulu")
     if body.conversation_id:
         conv = _get_conversation(db, user.id, body.conversation_id)
     else:

@@ -18,10 +18,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.config import get_settings
 from app.data import get_data, load_data
+from app.middleware import Pengaman
 from app.routers import admin, auth, chat as chat_router, profile, quests, referensi, workouts
 from app.security import check_auth_config
 from app.services.retrieval import panaskan_index
@@ -47,7 +48,10 @@ app = FastAPI(
     description="API chatbot gym & nutrisi",
     version="3.0.0",
     lifespan=lifespan,
+    # Di production daftar lengkap endpoint tidak perlu dibuka untuk umum.
+    **({"docs_url": None, "redoc_url": None, "openapi_url": None} if get_settings().di_vercel else {}),
 )
+
 
 class BuangAwalanApi:
     """Di Vercel, request ke /api/* diteruskan ke backend apa adanya (path tetap /api/...),
@@ -76,9 +80,12 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=get_settings().cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Content-Type"],
 )
+
+# Ditambahkan terakhir = lapisan paling luar, jadi berlaku untuk semua respons.
+app.add_middleware(Pengaman)
 
 app.include_router(auth.router)
 app.include_router(profile.router)
@@ -96,18 +103,18 @@ def _aksi_ditolak(_: Request, e: AksiDitolak):
 
 
 class ChatRequest(BaseModel):
-    pertanyaan: str
+    pertanyaan: str = Field(max_length=500)
 
 class ChatResponse(BaseModel):
     jawaban: str
     program_ditemukan: list = []
 
 class JadwalRequest(BaseModel):
-    program: str
-    berat_badan_kg: float
-    tinggi_cm: float = 170
-    usia: int = 22
-    jenis_kelamin: str = "pria"
+    program: str = Field(max_length=100)
+    berat_badan_kg: float = Field(gt=0, le=400)
+    tinggi_cm: float = Field(default=170, gt=0, le=260)
+    usia: int = Field(default=22, ge=1, le=120)
+    jenis_kelamin: str = Field(default="pria", max_length=20)
 
 
 def _format_makanan(nama, data):
@@ -234,7 +241,6 @@ def root():
         "status": "Gym Assistant API aktif",
         "versi": app.version,
         "sumber_data": get_data().source,
-        "docs": "http://localhost:8000/docs",
         "program_tersedia": list(get_data().programs.keys()),
     }
 

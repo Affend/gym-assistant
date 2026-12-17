@@ -634,7 +634,7 @@ export const PERAGA: Record<string, Peraga> = {
     tampak: "samping",
     alat: [BAR],
     langkah: rep(
-      berdiri({ x: 122, tangan: (b) => geser(b, 1, 43) }),
+      berdiri({ x: 122, tangan: (b) => geser(b, 8, 41) }),
       "Dorong pinggul ke depan sampai berdiri tegak · remas bokong",
       pose([106, 99], -12, geser(bahuDari([106, 99], -12), -1, 42), [124, MATA_KAKI], { telapak: [0, 0] }),
       "Dorong pinggul ke belakang, bar turun menyusuri paha sampai di bawah lutut · punggung lurus",

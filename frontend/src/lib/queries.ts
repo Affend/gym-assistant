@@ -32,6 +32,7 @@ import { useTerimaHadiah } from "@/components/system/notifikasi";
 
 export const kunci = {
   me: ["auth", "me"] as const,
+  opsiMasuk: ["auth", "opsi"] as const,
   // Semua data milik user di bawah ["me", ...] supaya bisa disegarkan sekaligus setelah dapat XP.
   status: ["me", "status"] as const,
   profil: ["me", "profile"] as const,
@@ -60,6 +61,15 @@ export function useMe() {
         throw e;
       }
     },
+  });
+}
+
+/** Cara masuk yang aktif di backend (tombol Google hanya tampil kalau sudah dikonfigurasi). */
+export function useOpsiMasuk() {
+  return useQuery({
+    queryKey: kunci.opsiMasuk,
+    queryFn: ({ signal }) => api<{ google: boolean }>("/auth/opsi", { signal }),
+    staleTime: Infinity,
   });
 }
 

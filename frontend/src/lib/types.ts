@@ -8,6 +8,8 @@ export type User = {
   sudah_onboarding: boolean;
   sudah_awakening: boolean;
   is_admin: boolean;
+  punya_password: boolean; // false = hanya bisa masuk lewat Google
+  google_tersambung: boolean;
 };
 
 // --- Admin (lihat backend/app/schemas/admin.py)

@@ -343,26 +343,31 @@ export function durasi(p: Peraga): number {
   return p.langkah.reduce((s, l) => s + (l.detik ?? DETIK) + (l.tahan ?? TAHAN), 0);
 }
 
-/** Pose pada detik ke-t (berulang) dan indeks langkah yang sedang dikerjakan. */
-export function keadaanDi(p: Peraga, t: number): { pose: Pose; langkah: number } {
+/** Detik ke-t (berulang) berada di antara langkah `dari` dan `ke`, sejauh `f` (0–1, sudah dihaluskan). */
+export function posisiWaktu(p: Peraga, t: number): { dari: number; ke: number; f: number } {
   const n = p.langkah.length;
-  if (n === 1) return { pose: p.langkah[0].pose, langkah: 0 };
   const total = durasi(p);
   let sisa = ((t % total) + total) % total;
-  for (let i = 0; i < n; i++) {
-    const kini = p.langkah[i];
-    const tahan = kini.tahan ?? TAHAN;
-    if (sisa < tahan) return { pose: kini.pose, langkah: i };
+  for (let i = 0; i < n && n > 1; i++) {
+    const tahan = p.langkah[i].tahan ?? TAHAN;
+    if (sisa < tahan) return { dari: i, ke: i, f: 0 };
     sisa -= tahan;
     const j = (i + 1) % n;
     const gerak = p.langkah[j].detik ?? DETIK;
     if (sisa < gerak) {
       const f = sisa / gerak;
-      return { pose: campur(kini.pose, p.langkah[j].pose, p.rata ? f : mulus(f), p.tampak), langkah: j };
+      return { dari: i, ke: j, f: p.rata ? f : mulus(f) };
     }
     sisa -= gerak;
   }
-  return { pose: p.langkah[0].pose, langkah: 0 };
+  return { dari: 0, ke: 0, f: 0 };
+}
+
+/** Pose pada detik ke-t (berulang) dan indeks langkah yang sedang dikerjakan. */
+export function keadaanDi(p: Peraga, t: number): { pose: Pose; langkah: number } {
+  const { dari, ke, f } = posisiWaktu(p, t);
+  const a = p.langkah[dari].pose;
+  return { pose: dari === ke ? a : campur(a, p.langkah[ke].pose, f, p.tampak), langkah: ke };
 }
 
 /** Detik saat pose langkah ke-i baru tercapai (awal masa tahan). */
@@ -415,7 +420,7 @@ function normalRuas(r: Rangka, nama: NamaRuas): Titik {
   return nama === "badan" ? r.a : normalDepan(a, b);
 }
 
-function titikTubuh(r: Rangka, p: Pose, k: TitikTubuh): Titik {
+export function titikTubuh(r: Rangka, p: Pose, k: TitikTubuh): Titik {
   if (typeof k === "object") {
     const [a, b] = ujungRuas(r, k.ruas);
     return tambah(titik(a, b, k.f), kali(normalRuas(r, k.ruas), k.n ?? 0));

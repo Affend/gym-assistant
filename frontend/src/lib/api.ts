@@ -17,6 +17,7 @@ export class ApiError extends Error {
 const LABEL_FIELD: Record<string, string> = {
   email: "Email",
   password: "Password",
+  password_baru: "Password baru",
   nama: "Nama",
   tanggal_lahir: "Tanggal lahir",
   tinggi_cm: "Tinggi badan",

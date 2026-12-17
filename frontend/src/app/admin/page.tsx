@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, LogOut, Search, ShieldUser, UserP
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
+import { KeamananAkun } from "@/components/keamanan-akun";
 import { JudulHalaman } from "@/components/system/judul";
 import { KoneksiTerputus, MemuatSistem, PesanGalat, SystemPanel } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
@@ -148,6 +149,7 @@ export default function AdminPage() {
       {tambah && <FormUser onTutup={() => setTambah(false)} />}
       <Ringkasan />
       <DaftarUser />
+      <KeamananAkun me={me.data} />
     </main>
   );
 }

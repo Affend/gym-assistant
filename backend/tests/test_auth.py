@@ -13,7 +13,7 @@ def test_register_login_me_logout(client):
     body = r.json()
     assert body["email"] == "hunter@example.com"  # disimpan huruf kecil
     assert body["sudah_onboarding"] is False
-    assert "password" not in r.text and "hash" not in r.text
+    assert AKUN["password"] not in r.text and "hash" not in r.text and "argon2" not in r.text
 
     assert client.get("/auth/me").json()["email"] == "hunter@example.com"
 

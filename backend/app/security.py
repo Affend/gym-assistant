@@ -1,6 +1,7 @@
 """Hash password (argon2) dan token login (JWT)."""
 
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import cache
 
@@ -41,7 +42,7 @@ def verify_dummy(password: str) -> None:
     verify_password(_dummy_hash(), password)
 
 
-def _secret() -> str:
+def kunci_rahasia() -> str:
     secret = get_settings().jwt_secret
     if not secret or len(secret) < MIN_SECRET_LENGTH:
         raise RuntimeError(
@@ -52,23 +53,32 @@ def _secret() -> str:
 
 
 def check_auth_config() -> None:
-    _secret()
+    kunci_rahasia()
 
 
-def create_access_token(user_id: uuid.UUID) -> str:
+@dataclass(frozen=True)
+class Sesi:
+    user_id: uuid.UUID
+    versi: int
+    dibuat: datetime  # waktu login
+
+
+def umur_sesi(admin: bool) -> timedelta:
+    s = get_settings()
+    return timedelta(hours=s.jwt_expire_hours_admin if admin else s.jwt_expire_hours)
+
+
+def create_access_token(user_id: uuid.UUID, versi: int = 0, *, admin: bool = False) -> str:
     now = datetime.now(UTC)
-    payload = {
-        "sub": str(user_id),
-        "iat": now,
-        "exp": now + timedelta(hours=get_settings().jwt_expire_hours),
-    }
-    return jwt.encode(payload, _secret(), algorithm="HS256")
+    payload = {"sub": str(user_id), "ver": versi, "iat": now, "exp": now + umur_sesi(admin)}
+    return jwt.encode(payload, kunci_rahasia(), algorithm="HS256")
 
 
-def decode_access_token(token: str) -> uuid.UUID | None:
-    """Return user id kalau token valid & belum kedaluwarsa, None kalau tidak."""
+def decode_access_token(token: str) -> Sesi | None:
+    """Isi token kalau valid & belum kedaluwarsa, None kalau tidak. Versi sesi dicek di deps.py."""
     try:
-        payload = jwt.decode(token, _secret(), algorithms=["HS256"], options={"require": ["exp", "sub"]})
-        return uuid.UUID(payload["sub"])
-    except (jwt.InvalidTokenError, ValueError):
+        p = jwt.decode(token, kunci_rahasia(), algorithms=["HS256"], options={"require": ["exp", "iat", "sub"]})
+        # Token yang dibuat sebelum ada "ver" dianggap versi 0, jadi user lama tidak perlu login ulang.
+        return Sesi(uuid.UUID(p["sub"]), int(p.get("ver", 0)), datetime.fromtimestamp(p["iat"], UTC))
+    except (jwt.InvalidTokenError, ValueError, TypeError):
         return None

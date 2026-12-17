@@ -3,15 +3,15 @@
 import { cn } from "cn";
 import { useEffect, useRef, useState } from "react";
 
-import type { Pose, Sorotan } from "@/lib/peraga/mesin";
+import type { Peraga, Sorotan } from "@/lib/peraga/mesin";
 import { GERAKAN_3D, SUDUT_3D, type Sudut3D } from "@/lib/peraga3d/gerakan";
 import { buatPanggung, type Panggung } from "@/lib/peraga3d/panggung";
 
 /** Peraga 3D: diputar dengan digeser, atau lewat tombol sudut pandang. Dimuat hanya saat dibuka. */
-export default function Peraga3D({ nama, pose, sorot }: { nama: string; pose: Pose; sorot: Sorotan }) {
+export default function Peraga3D({ nama, p: peraga, waktu, sorot }: { nama: string; p: Peraga; waktu: number; sorot: Sorotan }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const panggung = useRef<Panggung | null>(null);
-  const poseKini = useRef(pose);
+  const waktuKini = useRef(waktu);
   const [gagal, setGagal] = useState(false);
   const kunciSorot = JSON.stringify(sorot);
 
@@ -25,6 +25,7 @@ export default function Peraga3D({ nama, pose, sorot }: { nama: string; pose: Po
     try {
       p = buatPanggung(
         el,
+        peraga,
         GERAKAN_3D[nama],
         {
           latar: w("latar"),
@@ -34,7 +35,6 @@ export default function Peraga3D({ nama, pose, sorot }: { nama: string; pose: Po
           bantu: w("bantu"),
           alat: w("alat"),
         },
-        poseKini.current.lengkung,
       );
     } catch {
       queueMicrotask(() => setGagal(true));
@@ -42,7 +42,7 @@ export default function Peraga3D({ nama, pose, sorot }: { nama: string; pose: Po
     }
     panggung.current = p;
     p.sorot(JSON.parse(kunciSorot) as Sorotan);
-    p.perbarui(poseKini.current);
+    p.perbarui(waktuKini.current);
     const ro = new ResizeObserver(() => p.ukuran(wadah.clientWidth, wadah.clientHeight));
     ro.observe(wadah);
     return () => {
@@ -50,12 +50,12 @@ export default function Peraga3D({ nama, pose, sorot }: { nama: string; pose: Po
       panggung.current = null;
       p.buang();
     };
-  }, [nama, kunciSorot]);
+  }, [nama, peraga, kunciSorot]);
 
   useEffect(() => {
-    poseKini.current = pose;
-    panggung.current?.perbarui(pose);
-  }, [pose]);
+    waktuKini.current = waktu;
+    panggung.current?.perbarui(waktu);
+  }, [waktu]);
 
   if (gagal) {
     return (

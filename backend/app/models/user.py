@@ -20,7 +20,10 @@ class User(CreatedAtMixin, Base):
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, server_default=text("gen_random_uuid()"))
     email: Mapped[str] = mapped_column(String(255), unique=True)  # selalu disimpan huruf kecil
-    password_hash: Mapped[str] = mapped_column(Text)
+    password_hash: Mapped[str | None] = mapped_column(Text)  # None = hanya bisa masuk lewat Google
+    google_sub: Mapped[str | None] = mapped_column(String(255), unique=True)  # ID tetap akun Google
+    # Ikut ditulis di token login; dinaikkan = semua sesi yang sudah beredar langsung tidak berlaku.
+    sesi_versi: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     nama: Mapped[str] = mapped_column(String(100))
     # Hanya bisa diubah lewat scripts/buat_admin.py — tidak ada endpoint yang menaikkan hak akses.
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))

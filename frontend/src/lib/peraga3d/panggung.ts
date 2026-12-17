@@ -1,10 +1,9 @@
 /** Panggung 3D: merangkai badan dan alat, mengikuti pose peraga 2D, lalu menggambarnya ke canvas. */
 import {
-  BoxGeometry,
+  Box3,
   BufferGeometry,
   CircleGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
@@ -19,8 +18,9 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { arah, LANTAI, UKURAN, type Pose, type Sorotan, type Titik } from "@/lib/peraga/mesin";
+import { durasi, UKURAN, waktuLangkah, type Peraga, type Sorotan } from "@/lib/peraga/mesin";
 
+import { buatAlat } from "./alat";
 import {
   BADAN,
   BETIS,
@@ -36,45 +36,51 @@ import {
   warnaiRuas,
   type WarnaBadan,
 } from "./badan";
-import { SUDUT_3D, type Arah, type Gerakan3D, type Sudut3D } from "./gerakan";
+import { SUDUT_3D, type Arah, type Genggam, type Gerakan3D, type Sudut3D } from "./gerakan";
+import {
+  arahGenggam,
+  buatPose,
+  keDua,
+  kurang,
+  putar,
+  satuan,
+  sendiTengah,
+  silang,
+  tambah,
+  tegakLurus,
+  type Sendi,
+} from "./pose";
 
-const BAHU_Z = 14;
-const PINGGUL_Z = 6.6;
-const PIRING_R = 15;
-const TENGAH_X = 120;
-
-const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
-/** Titik gambar 2D (y ke bawah) → ruang 3D (y ke atas, lantai = 0). */
-const ruang = (t: Titik, z = 0) => V(t[0] - TENGAH_X, LANTAI - t[1], z);
-const arah3 = (derajat: number) => {
-  const [x, y] = arah(derajat);
-  return V(x, -y, 0);
-};
-
-/** Letak sendi tengah (siku/lutut). Kalau target sedikit di luar jangkauan, ruasnya ikut memanjang. */
-function sendiTengah(a: Vector3, b: Vector3, la: number, lb: number, kutub: Vector3) {
-  const garis = b.clone().sub(a);
-  const d = garis.length();
-  garis.divideScalar(d || 1);
-  const tekuk = kutub.clone().addScaledVector(garis, -kutub.dot(garis)).normalize();
-  if (d >= la + lb - 0.01) return { sendi: a.clone().addScaledVector(garis, (d * la) / (la + lb)), tekuk };
-  const x = (d * d + la * la - lb * lb) / (2 * d);
-  const y = Math.sqrt(Math.max(0, la * la - x * x));
-  return { sendi: a.clone().addScaledVector(garis, x).addScaledVector(tekuk, y), tekuk };
-}
+const V = (a: Arah) => new Vector3(...a);
+const kali = (a: Arah, k: number): Arah => [a[0] * k, a[1] * k, a[2] * k];
 
 /** Pasang mesh: y lokal dari `a` ke `b`, x lokal = depan, z lokal = luar. */
-function pasang(m: Mesh, a: Vector3, b: Vector3, panjang: number, depan: Vector3, sisi: 1 | -1) {
-  const y = b.clone().sub(a);
-  const skala = y.length() / panjang;
-  y.normalize();
-  const x = depan.clone().addScaledVector(y, -depan.dot(y)).normalize();
-  const z = y.clone().cross(x).multiplyScalar(sisi);
-  m.matrix.makeBasis(x, y.multiplyScalar(skala), z).setPosition(a);
+function pasang(m: Mesh, a: Arah, b: Arah, panjangRuas: number, depan: Arah, sisi: 1 | -1) {
+  const y = satuan(kurang(b, a));
+  const skala = Math.hypot(...kurang(b, a)) / panjangRuas;
+  const x = tegakLurus(depan, y);
+  basis(m, x, kali(y, skala), kali(silang(y, x), sisi), a);
+}
+function basis(m: Mesh, x: Arah, y: Arah, z: Arah, p: Arah) {
+  m.matrix.makeBasis(V(x), V(y), V(z)).setPosition(V(p));
+}
+
+/** Tebal badan di luar titik sendi, supaya tidak terpotong tepi layar. */
+const TEBAL = 7;
+const SEPATU_DEPAN = SEPATU.panjang - 4.8;
+/** Arah telapak, dinaikkan secukupnya kalau ujung jarinya menembus lantai. */
+function arahJari(jari: Arah, kaki: Arah): Arah {
+  if (jari[1] >= 0) return jari;
+  const datar = Math.hypot(jari[0], jari[2]);
+  let sudut = Math.atan2(-jari[1], datar);
+  while (sudut > 0 && kaki[1] - 2 * Math.cos(sudut) - SEPATU_DEPAN * Math.sin(sudut) < 0.6) sudut -= 0.01;
+  const [c, s] = [Math.cos(sudut), Math.sin(sudut)];
+  return datar < 0.02 ? [c, -s, 0] : [(jari[0] / datar) * c, -s, (jari[2] / datar) * c];
 }
 
 export type Panggung = {
-  perbarui: (pose: Pose) => void;
+  /** Gambar keadaan pada detik ke-t. */
+  perbarui: (t: number) => void;
   sorot: (s: Sorotan) => void;
   lihat: (s: Sudut3D) => void;
   ukuran: (lebar: number, tinggi: number) => void;
@@ -84,7 +90,7 @@ export type Panggung = {
 type Warna = { latar: string; tubuh: string; rambut: string; sorot: string; bantu: string; alat: string };
 
 /** Melempar error kalau browser tidak mendukung WebGL. */
-export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: Warna, lengkung = 0): Panggung {
+export function buatPanggung(canvas: HTMLCanvasElement, p: Peraga, g: Gerakan3D, warna: Warna): Panggung {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
@@ -92,7 +98,7 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
   const scene = new Scene();
   scene.background = new Color(warna.latar);
   const kamera = new PerspectiveCamera(30, 4 / 3, 10, 900);
-  const fokus = V(g.fokus[0], g.fokus[1], 0);
+  const poseDi = buatPose(p, g);
 
   scene.add(new HemisphereLight(0xffffff, 0x3a3f4a, 1.15));
   const utama = new DirectionalLight(0xffffff, 2.3);
@@ -128,7 +134,7 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
     return m;
   };
 
-  const torso = mesh(ruas(BADAN, lengkung));
+  const torso = mesh(ruas(BADAN, p.langkah[0].pose.lengkung));
   const leher = mesh(ruas(LEHER));
   const kepala = mesh(ruas(KEPALA));
   const [gLenganAtas, gLenganBawah, gPaha, gBetis, gSepatu, gBokong] = [
@@ -141,6 +147,7 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
   ];
   const gTelapak = simpan(new SphereGeometry(1, 20, 14));
   const gJari = simpan(new TorusGeometry(1.75, 0.82, 10, 20));
+  const genggam = keDua<Genggam>(g.genggam, "z");
   const sisi = ([1, -1] as const).map((s) => ({
     s,
     lenganAtas: mesh(gLenganAtas),
@@ -150,55 +157,51 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
     sepatu: mesh(gSepatu, sepatuBahan),
     bokong: mesh(gBokong),
     telapak: mesh(gTelapak, polos),
-    jari: [0, 1, 2, 3].map(() => mesh(gJari, polos)),
+    genggam: genggam[s === 1 ? 0 : 1],
+    jari: [0, 1, 2, 3].map(() => mesh(genggam[s === 1 ? 0 : 1] === "datar" ? gTelapak : gJari, polos)),
   }));
 
   // --- Alat ---
-  const besi = new MeshStandardMaterial({ color: warna.alat, roughness: 0.35, metalness: 0.6 });
-  const karet = new MeshStandardMaterial({ color: "#4d4d4d", roughness: 0.75, transparent: true });
-  const tabung = (r: number, p: number) => simpan(new CylinderGeometry(r, r, p, 40)).rotateX(Math.PI / 2);
-  const bar = new Group();
-  const tambahBar = (bentuk: BufferGeometry, z: number, bahan: MeshStandardMaterial) => {
-    const m = new Mesh(bentuk, bahan);
-    m.position.z = z;
-    m.castShadow = true;
-    bar.add(m);
-  };
-  tambahBar(tabung(0.95, 100), 0, besi);
-  const [gLengan, gPiring, gPusat] = [tabung(1.8, 20), tabung(PIRING_R, 4), tabung(5, 4.8)];
-  for (const s of [1, -1]) {
-    tambahBar(gLengan, s * 55, besi);
-    tambahBar(gPiring, s * 49.5, karet);
-    tambahBar(gPusat, s * 49.5, besi);
+  const alat = buatAlat(p, g, warna.alat);
+  scene.add(alat.grup);
+
+  // --- Ukuran adegan: semua titik badan & alat selama satu putaran, supaya kamera pas. ---
+  const titik: Vector3[] = [...alat.batas];
+  const sikuDari = (s: Sendi) =>
+    s.bahu.map((b, i) => sendiTengah(b, s.tangan[i], UKURAN.lenganAtas, UKURAN.lenganBawah, s.siku[i]).sendi);
+  const waktu = [...p.langkah.map((_, i) => waktuLangkah(p, i)), ...[...Array(8).keys()].map((i) => (durasi(p) * i) / 8)];
+  for (const t of waktu) {
+    const s = poseDi(t);
+    const ubun = tambah(tambah(s.pinggul, s.atas, UKURAN.badan), putar(s.atas, s.luar, -s.kepala), 24);
+    const semua = [s.pinggul, ubun, ...s.bahu, ...s.tangan, ...sikuDari(s), ...s.kaki, ...s.kaki.map((k, j) => tambah(k, s.jari[j], 12))];
+    titik.push(...semua.map(V), ...alat.batasGerak(s));
   }
-  scene.add(bar);
+  const kotakBatas = new Box3().setFromPoints(titik);
+  const fokus = kotakBatas.getCenter(new Vector3());
+  const tapak = Math.max(70, ...titik.map((q) => Math.hypot(q.x - fokus.x, q.z - fokus.z))) + 8;
+  /** Jarak kamera terdekat yang masih memuat semua titik dari arah `d`. */
+  const jarakPas = (d: Vector3) => {
+    const kanan = V([0, 1, 0]).cross(d).normalize();
+    const atas = d.clone().cross(kanan);
+    const tan = Math.tan((kamera.fov * Math.PI) / 360) * 0.94;
+    return Math.max(
+      ...titik.map((q) => {
+        const v = q.clone().sub(fokus);
+        return v.dot(d) + Math.max(Math.abs(v.dot(atas)) + TEBAL, (Math.abs(v.dot(kanan)) + TEBAL) / (4 / 3)) / tan;
+      }),
+    );
+  };
 
   const bahanLantai = new MeshStandardMaterial({ color: "#2b2b2b", roughness: 0.95 });
-  const lantai = new Mesh(simpan(new CircleGeometry(92, 72)), bahanLantai);
+  const lantai = new Mesh(simpan(new CircleGeometry(tapak, 72)), bahanLantai);
   lantai.rotation.x = -Math.PI / 2;
+  lantai.position.set(fokus.x, 0, fokus.z);
   lantai.receiveShadow = true;
   scene.add(lantai);
-
-  const bahanBench = new MeshStandardMaterial({ color: "#33373d", roughness: 0.7 });
-  if (g.bench) {
-    const kotak = (p: Arah, ukuran: Arah, bahan: MeshStandardMaterial) => {
-      const m = new Mesh(simpan(new BoxGeometry(...ukuran)), bahan);
-      m.position.set(...p);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      scene.add(m);
-    };
-    kotak([-12, 28.2, 0], [80, 5.4, 20], bahanBench);
-    kotak([-42, 13, 0], [4, 26, 4], besi);
-    kotak([18, 13, 0], [4, 26, 4], besi);
-    kotak([18, 1.2, 0], [4, 2.4, 28], besi);
-    for (const z of [33, -33]) {
-      kotak([-44, 36, z], [4, 72, 4], besi);
-      kotak([-41, 69, z], [7, 2.4, 4], besi);
-      kotak([-39, 72, z], [2, 6, 4], besi);
-    }
-    kotak([-44, 1.2, 0], [4, 2.4, 70], besi);
-  }
+  utama.position.x += fokus.x;
+  utama.target.position.set(fokus.x, 0, 0);
+  scene.add(utama.target);
+  Object.assign(utama.shadow.camera, { left: -tapak, right: tapak, top: tapak + 30, bottom: -tapak });
 
   // --- Kamera ---
   const kontrol = new OrbitControls(kamera, canvas);
@@ -216,87 +219,87 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
     // Dari samping, piringan menutupi badan → dibuat tembus pandang.
     const arahKamera = kamera.position.clone().sub(fokus).normalize();
     const samping = Math.min(1, Math.max(0, (Math.abs(arahKamera.z) - 0.72) / 0.2));
-    karet.opacity = 1 - 0.62 * samping;
-    karet.depthWrite = samping < 0.05;
+    alat.pudar(samping);
     renderer.render(scene, kamera);
   };
   kontrol.addEventListener("change", gambar);
 
   const lihat = (s: Sudut3D) => {
-    const d = V(...SUDUT_3D[s].arah).normalize();
-    kamera.position.copy(fokus).addScaledVector(d, g.jarak * (s === "atas" ? 1.15 : 1));
+    const d = V(SUDUT_3D[s].arah);
+    // Tiang mesin di depan orangnya akan menutupi badan → lihat agak dari samping.
+    if (s === "depan" && alat.tiangDepan) d.z += 0.42;
+    d.normalize();
+    kamera.position.copy(fokus).addScaledVector(d, jarakPas(d));
     kontrol.update();
     gambar();
   };
 
-  const perbarui = (p: Pose) => {
-    const atas = arah3(p.badan);
-    const depan = arah3(p.badan + 90);
-    const luar = V(0, 0, 1);
-    const pinggul = ruang(p.pinggul);
-    const bahu = pinggul.clone().addScaledVector(atas, UKURAN.badan);
-    torso.matrix.makeBasis(depan, atas, luar).setPosition(pinggul);
+  const tempatkan = (p: Sendi) => {
+    const { atas, depan, luar } = p;
+    basis(torso, depan, atas, luar, p.pinggul);
+    const bahu = tambah(p.pinggul, atas, UKURAN.badan);
+    const arahKepala = putar(atas, luar, -p.kepala);
+    const depanKepala = putar(depan, luar, -p.kepala);
+    basis(kepala, depanKepala, arahKepala, luar, tambah(tambah(bahu, arahKepala, 6), depanKepala, 0.6));
+    basis(leher, depanKepala, arahKepala, luar, tambah(tambah(bahu, atas, 1), depan, -0.6));
 
-    const arahKepala = arah3(p.badan + (p.kepala ?? 8));
-    const depanKepala = arah3(p.badan + (p.kepala ?? 8) + 90);
-    const dagu = bahu.clone().addScaledVector(arahKepala, 6).addScaledVector(depanKepala, 0.6);
-    kepala.matrix.makeBasis(depanKepala, arahKepala, luar).setPosition(dagu);
-    const pangkalLeher = bahu.clone().addScaledVector(atas, 1).addScaledVector(depan, -0.6);
-    leher.matrix.makeBasis(depanKepala, arahKepala, luar).setPosition(pangkalLeher);
-
-    const pusatBar =
-      g.bar === "punggung"
-        ? bahu.clone().addScaledVector(depan, -8.2).addScaledVector(atas, 2.5)
-        : ruang([(p.tangan[0][0] + p.tangan[1][0]) / 2, (p.tangan[0][1] + p.tangan[1][1]) / 2]);
-    bar.position.copy(pusatBar);
-
-    for (const b of sisi) {
+    sisi.forEach((b, i) => {
       const { s } = b;
-      const kutub = (a: Arah) => V(a[0], a[1], a[2] * s).normalize();
+      const bahuS = p.bahu[i];
+      const tangan = p.tangan[i];
+      const lengan = sendiTengah(bahuS, tangan, UKURAN.lenganAtas, UKURAN.lenganBawah, p.siku[i]);
+      // Bisep ada di sisi dalam tekukan siku.
+      const bisep = kali(lengan.tekuk, -1);
+      pasang(b.lenganAtas, bahuS, lengan.sendi, LENGAN_ATAS.panjang, bisep, s);
+      pasang(b.lenganBawah, lengan.sendi, tangan, LENGAN_BAWAH.panjang, bisep, s);
+      const arahTangan = satuan(kurang(tangan, lengan.sendi));
+      if (b.genggam === "datar") {
+        // Telapak terbuka: rebah ke depan kalau lengan menumpu ke bawah, selain itu searah lengan.
+        const tumpu = arahTangan[1] < -0.5;
+        const jari: Arah = tumpu ? satuan([1, 0, s * 0.12]) : arahTangan;
+        const punggung = tumpu ? ([0, 1, 0] as Arah) : tegakLurus([0, 0, 1], jari);
+        const lebar = silang(jari, punggung);
+        basis(b.telapak, kali(jari, 3.6), kali(punggung, 1.3), kali(lebar, 2.9), tambah(tangan, jari, 1.2));
+        b.jari.forEach((j, n) =>
+          basis(
+            j,
+            kali(jari, 2.9),
+            kali(punggung, 0.75),
+            kali(lebar, 0.75),
+            tambah(tambah(tangan, jari, 5.4 - Math.abs(n - 1.5) * 0.5), lebar, (n - 1.5) * 1.5),
+          ),
+        );
+      } else {
+        const sumbu = arahGenggam(b.genggam, arahTangan);
+        const tebal = satuan(silang(sumbu, arahTangan));
+        basis(b.telapak, kali(arahTangan, 2.5), kali(tebal, 2), kali(sumbu, 3.1), tambah(tangan, arahTangan, -1.6));
+        const x = tegakLurus(arahTangan, sumbu);
+        b.jari.forEach((j, n) => basis(j, x, silang(sumbu, x), sumbu, tambah(tangan, sumbu, (n - 1.5) * 1.5)));
+      }
 
-      const bahuS = bahu.clone().addScaledVector(atas, -1.5).setZ(s * BAHU_Z);
-      const tangan = pusatBar.clone().setZ(s * g.tanganZ);
-      const pergelangan = tangan.clone();
-      const lengan = sendiTengah(bahuS, pergelangan, UKURAN.lenganAtas, UKURAN.lenganBawah, kutub(g.siku));
-      // Bidang tekuk lengan; bisep ada di sisi dalam tekukan.
-      const normalLengan = tangan.clone().sub(bahuS).cross(lengan.tekuk).normalize();
-      const bisep = (dari: Vector3, ke: Vector3) => normalLengan.clone().cross(ke.clone().sub(dari).normalize()).negate();
-      pasang(b.lenganAtas, bahuS, lengan.sendi, LENGAN_ATAS.panjang, bisep(bahuS, lengan.sendi), s);
-      pasang(b.lenganBawah, lengan.sendi, pergelangan, LENGAN_BAWAH.panjang, bisep(lengan.sendi, pergelangan), s);
-      const arahTangan = pergelangan.clone().sub(lengan.sendi).normalize();
-      const pusatTelapak = tangan.clone().addScaledVector(arahTangan, -1.6);
-      b.telapak.matrix
-        .makeBasis(
-          arahTangan.clone().multiplyScalar(2.5),
-          arahTangan.clone().cross(luar).normalize().multiplyScalar(2),
-          V(0, 0, 3.1),
-        )
-        .setPosition(pusatTelapak);
-      b.jari.forEach((j, i) => j.matrix.makeTranslation(tangan.x, tangan.y, tangan.z + (i - 1.5) * 1.5));
-
-      const pangkal = pinggul.clone().addScaledVector(atas, -1).setZ(s * PINGGUL_Z);
-      const kaki = ruang(p.kaki[0], s * g.kakiZ);
-      const tungkai = sendiTengah(pangkal, kaki, UKURAN.paha, UKURAN.betis, kutub(g.lutut));
-      const normalKaki = kaki.clone().sub(pangkal).cross(tungkai.tekuk).normalize();
-      const depanKaki = (dari: Vector3, ke: Vector3) => normalKaki.clone().cross(ke.clone().sub(dari).normalize());
-      const depanPaha = depanKaki(pangkal, tungkai.sendi);
+      const pangkal = p.pangkalPaha[i];
+      const kaki = p.kaki[i];
+      const tungkai = sendiTengah(pangkal, kaki, UKURAN.paha, UKURAN.betis, p.lutut[i]);
+      const depanPaha = tegakLurus(tungkai.tekuk, satuan(kurang(tungkai.sendi, pangkal)));
       pasang(b.paha, pangkal, tungkai.sendi, PAHA.panjang, depanPaha, s);
-      pasang(b.betis, tungkai.sendi, kaki, BETIS.panjang, depanKaki(tungkai.sendi, kaki), s);
+      pasang(b.betis, tungkai.sendi, kaki, BETIS.panjang, tungkai.tekuk, s);
 
-      const keluar = (s * g.jariKeluar * Math.PI) / 180;
-      const jari = V(Math.cos(keluar), 0, Math.sin(keluar));
-      const tumit = kaki.clone().setY(2).addScaledVector(jari, -4.8);
-      pasang(b.sepatu, tumit, tumit.clone().addScaledVector(jari, SEPATU.panjang), SEPATU.panjang, V(0, 1, 0), s);
+      const jari0 = arahJari(p.jari[i], kaki);
+      const tulangKering = satuan(kurang(tungkai.sendi, kaki));
+      const punggungKaki = tegakLurus(tambah(tulangKering, tegakLurus(tungkai.tekuk, tulangKering)), jari0);
+      const jari = putar(jari0, punggungKaki, -s * (g.jariKeluar ?? 5));
+      const tumit = tambah(tambah(kaki, jari, -4.8), punggungKaki, -2);
+      pasang(b.sepatu, tumit, tambah(tumit, jari, SEPATU.panjang), SEPATU.panjang, punggungKaki, s);
 
       // Bokong mengisi lipatan pinggul: arahnya di antara belakang badan dan belakang paha.
-      const belakang = depan.clone().add(depanPaha).negate().normalize();
-      const sumbu = luar.clone().cross(belakang).normalize();
-      b.bokong.matrix
-        .makeBasis(belakang.clone().negate(), sumbu, V(0, 0, s))
-        .setPosition(pangkal.clone().addScaledVector(belakang, 3));
-    }
+      const depanPinggul = silang(atas, p.luarPinggul);
+      const muka = tegakLurus(tambah(depanPinggul, depanPaha), p.luarPinggul);
+      basis(b.bokong, muka, silang(p.luarPinggul, muka), kali(p.luarPinggul, s), tambah(pangkal, muka, -3));
+    });
+    alat.perbarui(p);
     gambar();
   };
+  const perbarui = (t: number) => tempatkan(poseDi(t));
 
   const warnaBadan: WarnaBadan = {
     tubuh: new Color(warna.tubuh),
@@ -304,7 +307,7 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
     sorot: new Color(warna.sorot),
     bantu: new Color(warna.bantu),
   };
-  lihat("serong");
+  lihat(g.sudut ?? "serong");
 
   return {
     perbarui,
@@ -323,7 +326,8 @@ export function buatPanggung(canvas: HTMLCanvasElement, g: Gerakan3D, warna: War
       dibuang = true;
       kontrol.dispose();
       geo.forEach(buangRuas);
-      for (const b of [kulit, polos, sepatuBahan, besi, karet, bahanLantai, bahanBench]) b.dispose();
+      for (const b of [kulit, polos, sepatuBahan, bahanLantai]) b.dispose();
+      alat.buang();
       utama.shadow.dispose();
       renderer.dispose();
     },

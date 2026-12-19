@@ -28,6 +28,8 @@ function terjemahkan(al: Alat, g: Gerakan3D): Alat3D[] {
   switch (al.jenis) {
     case "piring":
       return [{ jenis: "barbel", di: al.di, geser: al.geser, r: al.r ?? 15 }];
+    case "barDepan":
+      return [{ jenis: "barbel", di: "tangan", r: 15 }];
     case "dumbel":
       return [{ jenis: "dumbel", di: al.di }];
     case "kettlebell":

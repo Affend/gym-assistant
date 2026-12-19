@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ArrowRight, Dumbbell, Flame, Lock, ScrollText, Sparkles, Swords } from "lucide-react";
+import { ArrowRight, Crown, Dumbbell, Flame, Lock, ScrollText, Sparkles, Swords, Utensils } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -14,7 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { buddy } from "@/lib/buddy";
 import { fmtAngka, LABEL_SUMBER_XP, LABEL_TIPE_QUEST, namaSplit, tanggalKalender, waktuRelatif } from "@/lib/format";
 import { useKini } from "@/lib/kini";
-import { useMulaiUjianRank, useQuestBoard, useRiwayatXp, useSesiAktif, useStatus } from "@/lib/queries";
+import { useLangganan, useMulaiUjianRank, useQuestBoard, useRiwayatXp, useSesiAktif, useStatus } from "@/lib/queries";
 import type { Status } from "@/lib/types";
 
 function KartuUjianRank({ s }: { s: Status }) {
@@ -223,8 +223,9 @@ function AksiCepat() {
   const sesi = useSesiAktif();
   const board = useQuestBoard();
   const aktif = board.data?.filter((q) => q.status === "aktif").length;
+  const paket = useLangganan().data?.paket;
   return (
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <KartuAksi
         href="/latihan"
         ikon={<Dumbbell className="size-5" />}
@@ -245,6 +246,20 @@ function AksiCepat() {
         judul="Tanya Buddy"
         sub="Teman AI-mu, kapan aja"
         aksen="var(--violet)"
+      />
+      <KartuAksi
+        href="/makan"
+        ikon={<Utensils className="size-5" />}
+        judul="Jadwal makan & minum"
+        sub="Menu & target air sesuai programmu"
+        aksen="var(--chart-3)"
+      />
+      <KartuAksi
+        href="/premium"
+        ikon={<Crown className="size-5" />}
+        judul={paket === "gratis" ? "Upgrade ke Premium" : "Langganan"}
+        sub={paket === "gratis" ? "AI Coach suara, menu 7 hari, chat lebih banyak" : "Lihat paket & riwayat bayar"}
+        aksen="var(--gold)"
       />
     </div>
   );

@@ -28,10 +28,10 @@ def test_seed_lengkap_dan_idempotent(database, capsys):
             t: conn.execute(text(f"SELECT count(*) FROM {t}")).scalar_one()
             for t in ("foods", "exercises", "programs", "program_aliases", "faq_data")
         }
-    assert jumlah == {"foods": 39, "exercises": 52, "programs": 5, "program_aliases": 29, "faq_data": 13}
+    assert jumlah == {"foods": 39, "exercises": 53, "programs": 5, "program_aliases": 29, "faq_data": 13}
     with database.connect() as conn:
         utama = dict(conn.execute(text("SELECT utama, count(*) FROM exercises GROUP BY utama")).all())
-    assert utama == {True: 28, False: 24}
+    assert utama == {True: 28, False: 25}
 
     assert init_db.main() == 0
     assert "tidak ada yang ditambahkan" in capsys.readouterr().out

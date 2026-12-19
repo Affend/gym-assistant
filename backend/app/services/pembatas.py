@@ -39,7 +39,7 @@ DAFTAR_IP = Batas("daftar-ip", 20, JAM)
 GOOGLE_IP = Batas("google-ip", 60, 15 * MENIT)
 GANTI_PASSWORD = Batas("ganti-password", 8, 15 * MENIT)
 CHAT_MENIT = Batas("chat-menit", 12, MENIT)
-CHAT_HARI = Batas("chat-hari", 300, HARI)
+CHAT_HARI = Batas("chat-hari", 300, HARI)  # batas harian per paket: services/langganan.py
 
 
 def ip_klien(request: Request) -> str:

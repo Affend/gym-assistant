@@ -323,6 +323,31 @@ Aturannya:
   Cara ini wajib untuk akun admin dan email di luar Gmail/Workspace.
 - Google menolak login dari browser di dalam aplikasi lain (WhatsApp, Instagram) — buka lewat Safari/Chrome.
 
+## Langganan berbayar
+
+Tiga paket (harga & isi di `backend/app/services/langganan.py`):
+
+| | Gratis | Premium Rp39.000/bln · Rp299.000/thn | Pro Coach Rp79.000/bln · Rp599.000/thn |
+|---|---|---|---|
+| Chat Buddy | 15 pesan/hari | 150 pesan/hari | 300 pesan/hari |
+| Cek form kamera | Squat, Push Up, Plank | semua gerakan | semua gerakan |
+| Jadwal makan & minum (`/makan`) | hari ini saja | 7 hari + daftar belanja | 7 hari + daftar belanja |
+| AI Coach suara saat cek kamera | – | – | ✓ (menyemangati, aba-aba target, rangkuman set) |
+
+**Selama `MIDTRANS_SERVER_KEY` kosong, semua user diperlakukan seperti Pro** — jadi deploy tanpa Midtrans tidak
+mengurangi akses siapa pun. Langganan tidak diperpanjang otomatis; membeli paket yang sama menambah masa aktif.
+
+Mengaktifkan pembayaran:
+
+1. Daftar di [Midtrans](https://midtrans.com) (perlu data usaha), mulai dari **Sandbox**.
+2. Dashboard Midtrans → **Settings → Configuration → Payment Notification URL**:
+   `https://DOMAINMU/api/langganan/midtrans`.
+3. Isi env var `MIDTRANS_SERVER_KEY` (dan `MIDTRANS_PRODUKSI=true` saat sudah live), jalankan migrasi
+   (`python -m scripts.init_db`), lalu deploy ulang.
+
+Mencoba di komputer sendiri tanpa Midtrans: isi `PEMBAYARAN_UJI=true` di `backend/.env` — tombol **Bayar (uji)**
+muncul di `/premium`. Pengaturan ini diabaikan di Vercel.
+
 ## Halaman publik
 
 `/beranda` (pengunjung tanpa login yang membuka `/` diarahkan ke sini) dan `/privasi`. Isi Kebijakan Privasi harus selalu
@@ -334,7 +359,8 @@ sesuai dengan yang dilakukan aplikasi: kalau menambah data atau layanan baru, pe
 | Ancaman | Penangkal |
 |---|---|
 | Menebak password | 8 percobaan / 15 menit per akun + IP, 60 / jam per akun, 60 / 15 menit per IP; password pasaran ditolak |
-| Daftar massal, boros AI | 20 pendaftaran / jam per IP; Buddy 12 pesan / menit dan 300 / hari per user |
+| Daftar massal, boros AI | 20 pendaftaran / jam per IP; Buddy 12 pesan / menit, dan per hari 15 (Gratis) / 150 (Premium) / 300 (Pro) |
+| Notifikasi bayar palsu | webhook Midtrans hanya diterima kalau tanda tangan SHA-512 dan jumlahnya cocok |
 | HP hilang, sesi dicuri | **Keluar semua** dan ganti password membatalkan semua sesi; sesi admin hanya 12 jam |
 | Situs lain mengirim perintah (CSRF) | perubahan data hanya diterima dari domain sendiri (`app/middleware.py`) |
 | Skrip titipan, bingkai palsu | Content Security Policy dan header lain di `frontend/next.config.ts` |
@@ -375,6 +401,8 @@ otomatis dari `vercel.json`.
 | `OLLAMA_API_KEY` | kunci acak — **sama persis** dengan yang dipakai gerbang di laptop |
 | `OLLAMA_MODEL` | `gymbot` |
 | `OLLAMA_EMBED_MODEL` | `qwen3-embedding:0.6b` (kosongkan untuk pencarian kata kunci saja) |
+| `MIDTRANS_SERVER_KEY` | opsional, untuk langganan berbayar (lihat [Langganan berbayar](#langganan-berbayar)) |
+| `MIDTRANS_PRODUKSI` | `false` untuk sandbox, `true` untuk transaksi sungguhan |
 
 Buat kunci acak dengan `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Setelah env var
 diubah, deploy ulang (Deployments → ⋯ → Redeploy) supaya nilainya terpakai.

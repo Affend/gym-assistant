@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 // Ubah tanggal ini setiap kali isinya berubah. Isinya harus sesuai dengan yang benar-benar dilakukan aplikasi:
 // kalau menambah data atau layanan baru (mis. analytics, pembayaran), perbarui halaman ini juga.
-const BERLAKU = "18 Desember 2026";
+const BERLAKU = "19 Desember 2026";
 
 function Bagian({ judul, children }: { judul: string; children: React.ReactNode }) {
   return (
@@ -62,6 +62,7 @@ export default function PrivasiPage() {
             ["Profil tubuh", "jenis kelamin, tanggal lahir, tinggi, riwayat berat badan, tingkat aktivitas, program latihan, dan zona waktu."],
             ["Latihan", "sesi latihan, set, rep, beban, durasi, hasil tes awal, quest, XP, level, dan streak."],
             ["Obrolan dengan AI Buddy", "pesan yang kamu kirim dan jawabannya, supaya percakapan bisa dilanjutkan."],
+            ["Langganan", "paket yang kamu pilih, nomor pesanan, jumlah, cara bayar (mis. QRIS), status, dan masa aktif. Data kartu, rekening, atau e-wallet tidak pernah sampai ke kami — semuanya diisi di halaman Midtrans."],
             ["Data teknis", "catatan server seperti alamat IP, waktu, dan halaman yang diakses, serta hitungan percobaan masuk untuk mencegah penyalahgunaan. Di hitungan itu, email dan IP disimpan dalam bentuk kode acak."],
           ]}
         />
@@ -114,6 +115,7 @@ export default function PrivasiPage() {
             ["Vercel", "menjalankan situs dan server aplikasi."],
             ["Cloudflare", "menjadi jalur terenkripsi antara server aplikasi dan komputer AI."],
             ["Google", "hanya kalau kamu memilih masuk dengan Google."],
+            ["Midtrans", "memproses pembayaran kalau kamu berlangganan. Kami hanya mengirim nomor pesanan, nama paket, dan jumlahnya — tidak mengirim nama, email, atau data tubuhmu."],
           ]}
         />
         <p>

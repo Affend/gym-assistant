@@ -10,7 +10,7 @@ import { SystemPanel } from "@/components/system/panel";
 import { Button } from "@/components/ui/button";
 import { buddy } from "@/lib/buddy";
 import { namaSplit } from "@/lib/format";
-import { labelAlat, labelOtot, ototUtama, pecahTeknik } from "@/lib/gerakan";
+import { gayaVariasi, labelAlat, labelOtot, ototUtama, pecahTeknik, variasiDari } from "@/lib/gerakan";
 import type { Gerakan } from "@/lib/types";
 
 function Lencana({ children, terang }: { children: React.ReactNode; terang?: boolean }) {
@@ -24,6 +24,28 @@ function Lencana({ children, terang }: { children: React.ReactNode; terang?: boo
     >
       {children}
     </span>
+  );
+}
+
+function KartuGerakan({ g, sub, onPilih }: { g: Gerakan; sub: string; onPilih: (id: number) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onPilih(g.id)}
+      className="tekan flex w-full items-center gap-3 rounded-xl border border-border bg-card p-2 text-left transition-colors hover:border-muted-foreground/70 hover:bg-muted/40"
+    >
+      <span className="block w-16 shrink-0 overflow-hidden rounded-lg bg-(--peraga-latar)">
+        {punyaPeraga(g.nama) ? (
+          <PeragaDiam nama={g.nama} otot={g.otot} className="block aspect-4/3 w-full" />
+        ) : (
+          <IlustrasiAlat alat={g.alat} className="aspect-4/3 w-full text-muted-foreground" />
+        )}
+      </span>
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium">{g.nama}</span>
+        <span className="block text-[11px] text-muted-foreground tabular-nums">{sub}</span>
+      </span>
+    </button>
   );
 }
 
@@ -42,7 +64,14 @@ export function DetailGerakan({
 }) {
   const teknik = g.teknik ? pecahTeknik(g.teknik) : null;
   const utama = ototUtama(g);
-  const serupa = semua.filter((x) => x.id !== g.id && utama && ototUtama(x) === utama).slice(0, 4);
+  const variasi = variasiDari(g.nama).flatMap((v) => {
+    const x = semua.find((s) => s.nama === v.nama);
+    return x ? [{ ...v, g: x }] : [];
+  });
+  const gaya = gayaVariasi(g.nama);
+  const serupa = semua
+    .filter((x) => x.id !== g.id && utama && ototUtama(x) === utama && !variasi.some((v) => v.g.id === x.id))
+    .slice(0, 4);
   const adaPeraga = punyaPeraga(g.nama);
 
   return (
@@ -64,6 +93,7 @@ export function DetailGerakan({
             <div>
               <p className="sys-label">{namaSplit(g.kategori)}</p>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{g.nama}</h1>
+              {gaya && <p className="mt-1 text-sm text-muted-foreground">{gaya}</p>}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <Lencana terang>{labelAlat(g.alat)}</Lencana>
@@ -94,6 +124,18 @@ export function DetailGerakan({
           </div>
         </div>
       </SystemPanel>
+
+      {variasi.length > 0 && (
+        <SystemPanel judul="Variasi gerakan ini">
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {variasi.map((v) => (
+              <li key={v.g.id}>
+                <KartuGerakan g={v.g} sub={v.ket} onPilih={onPilih} />
+              </li>
+            ))}
+          </ul>
+        </SystemPanel>
+      )}
 
       {teknik && (
         <SystemPanel judul="Teknik yang benar">
@@ -146,25 +188,11 @@ export function DetailGerakan({
           <ul className="grid gap-2 sm:grid-cols-2">
             {serupa.map((x) => (
               <li key={x.id}>
-                <button
-                  type="button"
-                  onClick={() => onPilih(x.id)}
-                  className="flex w-full items-center gap-3 rounded-md border border-border bg-card p-2 text-left transition-colors hover:border-muted-foreground/70 hover:bg-muted/40"
-                >
-                  <span className="block w-16 shrink-0 overflow-hidden rounded-sm bg-(--peraga-latar)">
-                    {punyaPeraga(x.nama) ? (
-                      <PeragaDiam nama={x.nama} otot={x.otot} className="block aspect-4/3 w-full" />
-                    ) : (
-                      <IlustrasiAlat alat={x.alat} className="aspect-4/3 w-full text-muted-foreground" />
-                    )}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{x.nama}</span>
-                    <span className="block text-[11px] text-muted-foreground tabular-nums">
-                      {labelAlat(x.alat)} · {x.otot[0]?.persen}% {labelOtot(utama).toLowerCase()}
-                    </span>
-                  </span>
-                </button>
+                <KartuGerakan
+                  g={x}
+                  sub={`${labelAlat(x.alat)} · ${x.otot[0]?.persen}% ${labelOtot(utama).toLowerCase()}`}
+                  onPilih={onPilih}
+                />
               </li>
             ))}
           </ul>

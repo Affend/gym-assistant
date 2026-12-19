@@ -86,6 +86,8 @@ export type Lapis = "belakang" | "tengah" | "depan";
 
 export type Alat = (
   | { jenis: "piring"; di: TitikTubuh; r?: number; geser?: Titik }
+  /** Barbel dilihat dari depan: batang melintang lewat kedua tangan, piringan di ujungnya. */
+  | { jenis: "barDepan"; lebar?: number }
   | { jenis: "dumbel"; di?: 0 | 1 }
   | { jenis: "kettlebell"; di?: TitikTubuh }
   | { jenis: "kabel"; dari: Titik; ke: TitikTubuh; tebal?: number; katrol?: boolean }
@@ -466,6 +468,7 @@ function lapisAlat(al: Alat, tampak: Peraga["tampak"]): Lapis {
   if (al.lapis) return al.lapis;
   switch (al.jenis) {
     case "piring":
+    case "barDepan":
     case "kettlebell":
     case "tali":
       return "depan";
@@ -487,6 +490,17 @@ function gambarAlat(al: Alat, r: Rangka, p: Pose, out: Bentuk[]) {
       out.push({ t: "bulat", c, r: rr, isi: "alatIsi", garis: "alat", w: 1.6, tembus: 0.45 });
       out.push({ t: "bulat", c, r: rr * 0.68, isi: null, garis: "alatGelap", w: 1 });
       out.push({ t: "bulat", c, r: Math.max(2, rr * 0.2), isi: "alat" });
+      return;
+    }
+    case "barDepan": {
+      const c = tengah(r.tangan[0], r.tangan[1]);
+      const l = al.lebar ?? 56;
+      out.push({ t: "garis", a: tambah(c, [-l - 6, 0]), b: tambah(c, [l + 6, 0]), w: 1.9, warna: "alat" });
+      for (const s of [1, -1]) {
+        // Piringan berdiri tegak: dari depan terlihat sebagai persegi panjang tipis setinggi diameternya.
+        out.push({ t: "poli", p: persegi(tambah(c, [s * l, 0]), [6, 30], 0), isi: "alatIsi", garis: "alat", w: 1.4 });
+        out.push({ t: "garis", a: tambah(c, [s * (l + 4), 0]), b: tambah(c, [s * (l + 7), 0]), w: 3.4, warna: "alat" });
+      }
       return;
     }
     case "dumbel": {

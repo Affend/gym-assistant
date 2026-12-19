@@ -86,7 +86,7 @@ def client(database):
     from app.main import app
 
     with database.begin() as conn:
-        conn.execute(text("TRUNCATE users, batas_percobaan CASCADE"))
+        conn.execute(text("TRUNCATE users, batas_percobaan CASCADE"))  # langganan & pembayaran ikut (CASCADE)
     with TestClient(app) as c:
         yield c
 

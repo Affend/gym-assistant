@@ -63,10 +63,19 @@ class Settings(BaseSettings):
     # (atau http://localhost:3000 di komputer sendiri).
     public_url: str | None = None
 
+    # --- Langganan berbayar (opsional) --- kosong = semua fitur terbuka gratis seperti biasa.
+    # Server key Midtrans (dashboard Midtrans → Settings → Access Keys). Rahasia: hanya di backend.
+    midtrans_server_key: str | None = None
+    # False = sandbox (uang bohongan, untuk uji coba). True = transaksi sungguhan.
+    midtrans_produksi: bool = False
+    # Pembayaran pura-pura untuk uji di komputer sendiri (tombol "bayar" tanpa Midtrans).
+    # Tidak pernah aktif di Vercel walau diisi true.
+    pembayaran_uji: bool = False
+
     # Alamat frontend yang boleh memanggil API (format JSON list di .env).
     cors_origins: list[str] = ["http://localhost:3000"]
 
-    @field_validator("database_url", "google_client_id", "google_client_secret", "public_url")
+    @field_validator("database_url", "google_client_id", "google_client_secret", "public_url", "midtrans_server_key")
     @classmethod
     def _kosong_jadi_none(cls, v: str | None) -> str | None:
         if v is None:
@@ -85,6 +94,19 @@ class Settings(BaseSettings):
     @property
     def google_aktif(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def uji_bayar(self) -> bool:
+        return self.pembayaran_uji and not self.di_vercel
+
+    @property
+    def berbayar_aktif(self) -> bool:
+        """Fitur berbayar baru dikunci kalau user memang bisa membayar."""
+        return bool(self.midtrans_server_key) or self.uji_bayar
+
+    @property
+    def midtrans_snap_url(self) -> str:
+        return ("https://app.midtrans.com" if self.midtrans_produksi else "https://app.sandbox.midtrans.com") + "/snap/v1/transactions"
 
     @property
     def alamat_publik(self) -> str:

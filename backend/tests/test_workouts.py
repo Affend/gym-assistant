@@ -7,9 +7,9 @@ from tests.conftest import AKUN, PROFIL, cek_buku_besar
 
 def test_daftar_gerakan(client):
     semua = client.get("/exercises").json()
-    assert len(semua) == 52
+    assert len(semua) == 53
     assert {"id", "nama", "kategori", "set", "rep", "teknik", "alat", "otot", "utama"} <= set(semua[0])
-    assert [e["utama"] for e in semua] == [True] * 28 + [False] * 24   # program default dulu
+    assert [e["utama"] for e in semua] == [True] * 28 + [False] * 25   # program default dulu
     dada = client.get("/exercises?kategori=dada").json()
     assert [e["nama"] for e in dada] == [
         "Bench Press", "Incline Dumbbell Press", "Chest Fly", "Push Up",
@@ -17,7 +17,7 @@ def test_daftar_gerakan(client):
     assert dada[0]["alat"] == "barbell"
     assert dada[0]["otot"] == [{"otot": "dada", "persen": 55}, {"otot": "trisep", "persen": 25},
                                {"otot": "bahu_depan", "persen": 20}]
-    assert sum(o["persen"] for e in semua for o in e["otot"]) == 100 * 52
+    assert sum(o["persen"] for e in semua for o in e["otot"]) == 100 * 53
     assert client.get("/exercises?kategori=ngawur").status_code == 404
 
 

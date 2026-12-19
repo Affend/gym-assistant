@@ -53,7 +53,7 @@ def test_chunk_mencakup_semua_data(data_seed):
 def test_semua_gerakan_punya_teknik():
     nama = [e["nama"] for sumber in (seed_data.EXERCISES, seed_data.EXERCISES_TAMBAHAN)
             for daftar in sumber.values() for e in daftar]
-    assert len(nama) == len(set(nama)) == 52
+    assert len(nama) == len(set(nama)) == 53
     assert set(seed_data.TEKNIK) == set(nama)
     assert all(len(t) > 150 and "Kesalahan umum" in t for t in seed_data.TEKNIK.values())
 

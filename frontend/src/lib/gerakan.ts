@@ -46,6 +46,27 @@ export const labelAlat = (k: string | null) => (k ? (ALAT_LABEL[k] ?? k) : "—"
 /** Otot dengan persen terbesar (penggerak utama). */
 export const ototUtama = (g: Gerakan) => g.otot[0]?.otot ?? null;
 
+/** Keluarga variasi gerakan: [nama, keterangan singkat]. Gerakan di satu keluarga saling ditautkan di halaman detail. */
+const KELUARGA_VARIASI: [string, string][][] = [
+  [
+    ["Deadlift", "Conventional · kaki selebar pinggul, tangan di luar lutut"],
+    ["Sumo Deadlift", "Sumo · kaki lebar, tangan di dalam lutut, badan lebih tegak"],
+    ["Romanian Deadlift", "Romanian · mulai dari berdiri, fokus paha belakang"],
+  ],
+];
+
+/** Variasi lain dari gerakan ini (kosong kalau tidak punya keluarga variasi). */
+export function variasiDari(nama: string): { nama: string; ket: string }[] {
+  const k = KELUARGA_VARIASI.find((f) => f.some(([n]) => n === nama));
+  return k ? k.filter(([n]) => n !== nama).map(([n, ket]) => ({ nama: n, ket })) : [];
+}
+
+/** Keterangan gaya untuk gerakan yang punya keluarga variasi (mis. "Conventional · ..."). */
+export function gayaVariasi(nama: string): string | null {
+  for (const f of KELUARGA_VARIASI) for (const [n, ket] of f) if (n === nama) return ket;
+  return null;
+}
+
 const kapital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**

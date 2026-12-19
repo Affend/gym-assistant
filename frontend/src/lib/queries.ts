@@ -7,6 +7,11 @@ import type { DetailPercakapan, Percakapan } from "@/lib/chat";
 import type {
   AwakeningIn,
   AwakeningOut,
+  Checkout,
+  DaftarPaket,
+  JadwalMenu,
+  LanggananSaya,
+  Periode,
   DaftarProgram,
   DaftarUserAdmin,
   Gerakan,
@@ -40,6 +45,9 @@ export const kunci = {
   saranProgram: ["me", "saran-program"] as const,
   xp: ["me", "xp"] as const,
   jadwal: ["me", "jadwal"] as const,
+  langganan: ["me", "langganan"] as const,
+  menu: ["me", "menu"] as const,
+  paket: ["langganan", "paket"] as const,
   quest: ["quests"] as const,
   sesiAktif: ["workouts", "aktif"] as const,
   riwayat: ["workouts", "riwayat"] as const,
@@ -350,5 +358,52 @@ export function useBuatUser() {
   return useMutation({
     mutationFn: (body: { nama: string; email: string; password: string }) => api<UserAdmin>("/admin/users", { body }),
     onSuccess: () => qc.invalidateQueries({ queryKey: kunci.admin }),
+  });
+}
+
+// --- Langganan ---
+
+export function useDaftarPaket() {
+  return useQuery({
+    queryKey: kunci.paket,
+    queryFn: ({ signal }) => api<DaftarPaket>("/langganan/paket", { signal }),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** Paket yang berlaku untuk user ini (saat pembayaran belum dipasang: semua fitur terbuka). */
+export function useLangganan(enabled = true) {
+  return useQuery({
+    queryKey: kunci.langganan,
+    queryFn: ({ signal }) => api<LanggananSaya>("/langganan/saya", { signal }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useCheckout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { paket: "premium" | "pro"; periode: Periode }) =>
+      api<Checkout>("/langganan/checkout", { body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: kunci.langganan }),
+  });
+}
+
+export function useBayarUji() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (orderId: string) => api<LanggananSaya>(`/langganan/uji/${encodeURIComponent(orderId)}`, { method: "POST" }),
+    onSuccess: (data) => {
+      qc.setQueryData(kunci.langganan, data);
+      void qc.invalidateQueries({ queryKey: kunci.menu });
+    },
+  });
+}
+
+export function useMenu() {
+  return useQuery({
+    queryKey: kunci.menu,
+    queryFn: ({ signal }) => api<JadwalMenu>("/me/menu", { signal }),
   });
 }

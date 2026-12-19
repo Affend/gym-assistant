@@ -77,7 +77,7 @@ EXERCISES = {
 # tapi TIDAK masuk jadwal program default maupun daily quest.
 EXERCISES_TAMBAHAN = {
     "dada":     [{"nama": "Dumbbell Bench Press", "set": 3, "rep": "8-12"}, {"nama": "Chest Press Machine", "set": 3, "rep": "10-12"}, {"nama": "Pec Deck", "set": 3, "rep": "12-15"}, {"nama": "Cable Crossover", "set": 3, "rep": "12-15"}],
-    "punggung": [{"nama": "Seated Cable Row", "set": 3, "rep": "10-12"}, {"nama": "One Arm Dumbbell Row", "set": 3, "rep": "10-12"}, {"nama": "Chin Up", "set": 3, "rep": "max"}, {"nama": "Back Extension", "set": 3, "rep": "12-15"}],
+    "punggung": [{"nama": "Sumo Deadlift", "set": 4, "rep": "5-8"}, {"nama": "Seated Cable Row", "set": 3, "rep": "10-12"}, {"nama": "One Arm Dumbbell Row", "set": 3, "rep": "10-12"}, {"nama": "Chin Up", "set": 3, "rep": "max"}, {"nama": "Back Extension", "set": 3, "rep": "12-15"}],
     "kaki":     [{"nama": "Romanian Deadlift", "set": 3, "rep": "8-10"}, {"nama": "Goblet Squat", "set": 3, "rep": "10-12"}, {"nama": "Leg Extension", "set": 3, "rep": "12-15"}, {"nama": "Hip Thrust", "set": 3, "rep": "8-12"}, {"nama": "Calf Raise", "set": 3, "rep": "15-20"}],
     "bahu":     [{"nama": "Dumbbell Shoulder Press", "set": 3, "rep": "8-12"}, {"nama": "Face Pull", "set": 3, "rep": "12-15"}, {"nama": "Rear Delt Fly", "set": 3, "rep": "12-15"}],
     "lengan":   [{"nama": "Preacher Curl", "set": 3, "rep": "10-12"}, {"nama": "Skull Crusher", "set": 3, "rep": "10-12"}, {"nama": "Overhead Tricep Extension", "set": 3, "rep": "10-12"}],
@@ -117,6 +117,7 @@ DETAIL = {
     "Lat Pulldown":           ("kabel", {"lats": 55, "bisep": 20, "punggung_tengah": 15, "bahu_belakang": 10}),
     "Barbell Row":            ("barbell", {"punggung_tengah": 30, "lats": 30, "bahu_belakang": 15, "bisep": 15, "punggung_bawah": 10}),
     "Pull Up":                ("palang", {"lats": 50, "bisep": 20, "punggung_tengah": 15, "lengan_bawah": 10, "perut": 5}),
+    "Sumo Deadlift":          ("barbell", {"bokong": 30, "paha_depan": 20, "punggung_bawah": 15, "paha_belakang": 15, "trapezius": 10, "lengan_bawah": 10}),
     "Seated Cable Row":       ("kabel", {"punggung_tengah": 40, "lats": 30, "bisep": 15, "bahu_belakang": 15}),
     "One Arm Dumbbell Row":   ("dumbbell", {"lats": 45, "punggung_tengah": 25, "bisep": 15, "bahu_belakang": 15}),
     "Chin Up":                ("palang", {"lats": 45, "bisep": 35, "punggung_tengah": 10, "lengan_bawah": 10}),
@@ -208,7 +209,9 @@ TEKNIK = {
     ),
     # --- punggung ---
     "Deadlift": (
-        "Angkat barbel dari lantai sampai berdiri tegak; melatih punggung bawah, bokong, paha belakang, dan genggaman. "
+        "Angkat barbel dari lantai sampai berdiri tegak (gaya conventional: kaki selebar pinggul, tangan di luar lutut); "
+        "melatih punggung bawah, bokong, paha belakang, dan genggaman. Variasi lain: Sumo Deadlift (kaki lebar, badan "
+        "lebih tegak) dan Romanian Deadlift (mulai dari berdiri, fokus paha belakang). "
         "KUNCI keamanan: punggung bawah NETRAL (tidak membulat, tidak melenting) dari lantai sampai berdiri — ini "
         "bagian paling rawan, jadi atur posisinya sebelum bar terangkat. Berdiri dengan bar di atas "
         "tengah telapak kaki, kaki selebar pinggul, tekuk pinggul dan lutut lalu genggam bar tepat di luar lutut. Kunci "
@@ -389,6 +392,20 @@ TEKNIK = {
         "gagangnya sebaiknya sampai sekitar ketiak)."
     ),
     # ===== variasi tambahan (EXERCISES_TAMBAHAN) =====
+    # --- punggung ---
+    "Sumo Deadlift": (
+        "Variasi deadlift dengan kaki jauh lebih lebar dari bahu dan tangan menggenggam bar DI DALAM lutut; badan lebih "
+        "tegak dan jarak angkat lebih pendek daripada deadlift conventional, jadi bokong dan paha depan bekerja lebih "
+        "banyak sementara beban di punggung bawah lebih ringan. Cocok untuk yang pinggulnya lentur atau punggung bawahnya "
+        "mudah pegal saat conventional. Berdiri dengan kaki lebar, ujung jari mengarah keluar ±30–45°, tulang kering "
+        "hampir menyentuh bar, bar di atas tengah telapak kaki. Tekuk lutut dan dorong lutut ke luar searah jari sampai "
+        "tangan bisa menggenggam bar selebar bahu, lengan lurus menggantung. Dada naik, punggung bawah netral, tarik "
+        "napas lalu kencangkan perut (bracing), tarik bahu ke bawah supaya bar menempel badan. Dorong lantai seperti "
+        "merenggangkan lantai ke samping, lutut tetap terbuka, bar naik lurus menyusuri badan sampai berdiri tegak "
+        "dengan bokong dikencangkan, buang napas di atas. Turunkan dengan mendorong pinggul ke belakang dan lutut tetap "
+        "keluar. Kesalahan umum: lutut masuk ke dalam (valgus), kaki terlalu lebar sampai pinggul sulit bergerak, pinggul "
+        "naik duluan, punggung bawah membulat, bar menjauh dari badan, bar disentak dari lantai."
+    ),
     # --- dada ---
     "Dumbbell Bench Press": (
         "Dorong sepasang dumbbell ke atas sambil berbaring di bench datar; melatih dada, trisep, dan bahu depan dengan "

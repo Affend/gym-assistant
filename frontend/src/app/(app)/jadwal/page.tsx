@@ -1,7 +1,8 @@
 "use client";
 
 import { cn } from "cn";
-import { CalendarDays, Check, MessageCircleQuestion, Moon, X } from "lucide-react";
+import { CalendarDays, Check, MessageCircleQuestion, Moon, Utensils, X } from "lucide-react";
+import Link from "next/link";
 import { motion } from "motion/react";
 
 import { GerbangApp } from "@/components/gerbang-app";
@@ -159,9 +160,16 @@ function IsiJadwal() {
         judul={`Program ${namaProgram(j.program)}`}
         sub={j.deskripsi_program}
         kanan={
-          <Button variant="outline" size="sm" onClick={() => buddy.tanya("Jelasin jadwal latihan mingguanku dari Senin sampai Minggu")}>
-            <MessageCircleQuestion /> Tanya Buddy
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="secondary" size="sm">
+              <Link href="/makan">
+                <Utensils /> Jadwal makan
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => buddy.tanya("Jelasin jadwal latihan mingguanku dari Senin sampai Minggu")}>
+              <MessageCircleQuestion /> Tanya Buddy
+            </Button>
+          </div>
         }
       />
       <p className="sys-text -mt-2 text-xs text-muted-foreground">

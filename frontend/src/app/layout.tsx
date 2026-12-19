@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#161616",
+  themeColor: "#0c0c0e",
   colorScheme: "dark",
   // Isi sampai tepi layar iPhone (poni & garis home); jarak amannya diatur lewat env(safe-area-inset-*).
   viewportFit: "cover",

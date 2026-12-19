@@ -221,6 +221,17 @@ export const GERAKAN_3D: Record<string, Gerakan3D> = {
 
   // ---------------------------------------------------------------- Punggung
   Deadlift: { tanganZ: 16, kakiZ: 8, jariKeluar: 8, siku: [-1, 0, 0.5], lutut: [1, 0.2, 0.22] },
+  // Kaki jauh lebih lebar dari conventional, jari & lutut keluar, tangan di dalam lutut, badan lebih tegak.
+  "Sumo Deadlift": {
+    jariKeluar: 35,
+    genggam: "z",
+    kunci: [
+      { pinggul: [106, 131, 0], badan: -47, tangan: [128, 145, 9], kaki: [122, 156, 27], siku: [-1, 0, 0.3], lutut: [0.45, 0.15, 1] },
+      { pinggul: [112, 116, 0], badan: -60, tangan: [128, 124, 9], kaki: [122, 156, 27], siku: [-1, 0, 0.3], lutut: [0.5, 0.2, 1] },
+      { pinggul: [121, 97.5, 0], badan: -90, tangan: [123, 101.3, 9], kaki: [122, 156, 27], siku: [-1, 0, 0.3], lutut: [0.3, 0.1, 1] },
+      { pinggul: [112, 116, 0], badan: -60, tangan: [128, 124, 9], kaki: [122, 156, 27], siku: [-1, 0, 0.3], lutut: [0.5, 0.2, 1] },
+    ],
+  },
   "Lat Pulldown": {
     tanganZ: 25,
     kakiZ: 10,

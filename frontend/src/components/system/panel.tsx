@@ -19,9 +19,9 @@ export function SystemPanel({
 }) {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
+      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 260, damping: 30, mass: 0.9 }}
       className={cn("sys-panel p-5 sm:p-6", className)}
     >
       {judul && (
@@ -52,7 +52,7 @@ export function TeksSistem({
           key={teks}
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: i * jeda, duration: 0.3 }}
+          transition={{ delay: i * jeda, type: "spring", stiffness: 300, damping: 30 }}
         >
           <span className="mr-2 text-neon">›</span>
           {teks}

@@ -7,11 +7,14 @@
  */
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
 import { cn } from "cn";
-import { Camera, CheckCircle2, RefreshCw, ShieldCheck, SwitchCamera, Volume2, VolumeX, X } from "lucide-react";
+import { Camera, CheckCircle2, Crown, Lock, MessageCircleQuestion, RefreshCw, ShieldCheck, SwitchCamera, Volume2, VolumeX, X } from "lucide-react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { buddy } from "@/lib/buddy";
+import { buatCoach } from "@/lib/coach";
 import {
   ATURAN,
   buatPenghitung,
@@ -20,6 +23,7 @@ import {
   type Keadaan,
   type Titik,
 } from "@/lib/pose/aturan";
+import { useDaftarPaket, useLangganan } from "@/lib/queries";
 import { bukaSuara, hentikanSuara, ucapkan } from "@/lib/suara";
 
 const MODEL = "/mediapipe/pose_landmarker_lite.task";
@@ -174,10 +178,22 @@ export default function KoreksiForm({
   const stream = useRef<MediaStream | null>(null);
   const raf = useRef(0);
   const suaraRef = useRef(suara);
+  const langganan = useLangganan().data;
+  const kameraGratis = useDaftarPaket().data?.kamera_gratis;
+  // Paket Gratis: hanya beberapa gerakan. Tes Awakening selalu boleh.
+  const terkunci =
+    mode !== "tes" && !!langganan && !langganan.kamera_semua && !!kameraGratis && !kameraGratis.includes(nama);
+  const bolehCoach = !!langganan?.coach_suara;
+  const [coach, setCoach] = useState(true);
+  const coachAktif = bolehCoach && coach;
+  const coachRef = useRef(coachAktif);
+  const terakhir = useRef<Keadaan | null>(null);
+  const [catatanCoach, setCatatanCoach] = useState<string | null>(null);
 
   useEffect(() => {
     suaraRef.current = suara;
-  }, [suara]);
+    coachRef.current = coachAktif;
+  }, [suara, coachAktif]);
 
   const matikanKamera = () => {
     putaranKe.current++;
@@ -272,7 +288,9 @@ export default function KoreksiForm({
       return;
     }
     // Harus sebelum await: Safari iOS hanya membuka suara langsung dari ketukan user.
-    if (suara) bukaSuara("Suara nyala. Atur posisi kamu.");
+    if (suara) bukaSuara(coachAktif ? "Coach siap. Aku pantau gerakanmu, ayo mulai!" : "Suara nyala. Atur posisi kamu.");
+    setCatatanCoach(null);
+    terakhir.current = null;
     matikanKamera();
     const ke = ++putaranKe.current;
     setTahap("memuat");
@@ -305,6 +323,7 @@ export default function KoreksiForm({
       setPoseSiap(true);
 
       const penghitung = buatPenghitung(aturan);
+      const pelatih = buatCoach(aturan.jenis === "tahan");
       let waktuVideo = -1;
       let idMasukan = 0;
       let terakhirHud = 0;
@@ -318,10 +337,19 @@ export default function KoreksiForm({
         const pose = lm.detectForVideo(video, kini).landmarks[0];
         const k = penghitung.proses(pose, video.videoWidth / video.videoHeight, kini);
         if (kanvasRef.current) gambarKerangka(kanvasRef.current, video, pose, k);
+        terakhir.current = k;
+        const kalimat = pelatih.ikuti(k);
+        const ucapCoach = coachRef.current && suaraRef.current ? kalimat : null;
         const baru = k.masukan && k.masukan.id !== idMasukan;
         if (baru) {
           idMasukan = k.masukan!.id;
-          if (suaraRef.current && k.masukan!.ucap) ucapkan(k.masukan!.ucap, { nada: k.masukan!.jenis });
+          const ucap = k.masukan!.ucap;
+          // Koreksi didahulukan; kalimat coach ikut di belakangnya supaya tidak saling memotong.
+          if (suaraRef.current && ucap) {
+            ucapkan(ucapCoach && k.masukan!.jenis !== "salah" ? `${ucap}. ${ucapCoach}` : ucap, { nada: k.masukan!.jenis });
+          } else if (ucapCoach) ucapkan(ucapCoach, { nada: "baik" });
+        } else if (ucapCoach) {
+          ucapkan(ucapCoach, { nada: "baik" });
         }
         if (baru || kini - terakhirHud > 120) {
           terakhirHud = kini;
@@ -341,6 +369,13 @@ export default function KoreksiForm({
   function selesai() {
     matikanKamera();
     hentikanSuara();
+    const k = terakhir.current;
+    if (coachAktif && k) {
+      const tahanan = aturan.jenis === "tahan";
+      const catatan = buatCoach(tahanan).ringkasan(k, tahanan, kesalahanTerbanyak(k));
+      setCatatanCoach(catatan);
+      if (suara) ucapkan(catatan, { nada: "info" });
+    }
     setTahap("selesai");
   }
 
@@ -472,7 +507,32 @@ export default function KoreksiForm({
           )}
         </div>
 
-        {tahap === "siap" && (
+        {tahap === "siap" && terkunci && (
+          <div className="sys-panel space-y-4 p-5 text-center">
+            <span className="mx-auto grid size-11 place-items-center rounded-full bg-primary/15 text-neon">
+              <Lock className="size-5" />
+            </span>
+            <div>
+              <p className="font-semibold">Cek form {nama} khusus Premium</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Paket Gratis bisa cek form {kameraGratis?.join(", ")}. Premium membuka cek kamera untuk semua gerakan;
+                Pro Coach menambahkan pelatih suara yang menyemangati dan membenarkan gerakanmu.
+              </p>
+            </div>
+            <div className="flex justify-center gap-2">
+              <Button asChild className="rounded-full">
+                <Link href="/premium" onClick={onTutup}>
+                  <Crown /> Lihat Premium
+                </Link>
+              </Button>
+              <Button variant="ghost" onClick={onTutup}>
+                Tutup
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {tahap === "siap" && !terkunci && (
           <div className="sys-panel space-y-4 p-5">
             <div className="flex gap-3">
               <Camera className="mt-0.5 size-5 shrink-0 text-neon" />
@@ -519,6 +579,36 @@ export default function KoreksiForm({
                 <Volume2 /> Tes suara
               </Button>
             </label>
+            {bolehCoach ? (
+              <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-gold/10 p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={coach}
+                  onChange={(e) => setCoach(e.target.checked)}
+                  className="mt-0.5 size-4 accent-[var(--gold)]"
+                />
+                <span>
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <Crown className="size-4 text-gold" /> Mode AI Coach
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Pelatih menyemangati, memberi aba-aba menjelang target {aturan.jenis === "tahan" ? "" : "(10 rep) "}dan
+                    merangkum set dengan suara.
+                  </span>
+                </span>
+              </label>
+            ) : (
+              langganan && (
+                <Link
+                  href="/premium"
+                  onClick={onTutup}
+                  className="tekan flex items-center gap-2 rounded-xl bg-muted/60 p-3 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <Crown className="size-4 shrink-0 text-gold" />
+                  Mau dilatih langsung? AI Coach suara ada di paket Pro Coach.
+                </Link>
+              )
+            )}
             <p className="text-xs text-muted-foreground">
               Tidak terdengar di HP? Matikan mode senyap, naikkan volume media, dan buka lewat Safari atau Chrome (bukan
               dari dalam WhatsApp/Instagram).
@@ -598,6 +688,27 @@ export default function KoreksiForm({
                 Belum ada {tahan ? "waktu tahan" : "rep"} yang terhitung. Pastikan seluruh badan terlihat kamera dan
                 lakukan gerakan penuh.
               </p>
+            )}
+            {catatanCoach && (
+              <div className="rounded-xl bg-gold/10 p-3 text-sm">
+                <p className="mb-1 flex items-center gap-1.5 font-semibold">
+                  <Crown className="size-4 text-gold" /> Catatan Coach
+                </p>
+                <p className="text-foreground/90">{catatanCoach}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    onTutup();
+                    buddy.tanya(
+                      `Aku baru selesai ${nama}. ${catatanCoach} Kasih saran perbaikan form dan target set berikutnya.`,
+                    );
+                  }}
+                >
+                  <MessageCircleQuestion /> Bahas dengan Buddy
+                </Button>
+              </div>
             )}
             <div className="flex flex-wrap gap-2">
               {onPakai && hasil && (

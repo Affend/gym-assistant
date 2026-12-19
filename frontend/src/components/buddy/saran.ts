@@ -45,7 +45,7 @@ export const KONTEKS: Record<HalamanBuddy, Konteks> = {
     sapa: "Lagi lihat-lihat gerakan? Tanya aku bedanya, otot yang kena, atau mana yang cocok buat kamu.",
     saran: [
       "Gerakan apa yang paling kena dada?",
-      "Bedanya Romanian Deadlift sama Deadlift biasa?",
+      "Bedanya Sumo Deadlift sama Deadlift conventional?",
       "Variasi apa buat ganti Squat kalau lutut nggak enak?",
     ],
     colek: "Bingung pilih gerakan? Tanya aku 🏋️",

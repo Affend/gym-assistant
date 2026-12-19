@@ -53,53 +53,59 @@
 }
 
 /*
- * Tema "Carbon": abu-abu netral (Gray 100) dengan satu aksen biru — tenang, tanpa glow/gradien.
- * Lapisan: latar #161616 → panel #262626 → elemen di panel #393939.
+ * Tema "Kaca": gelap bergaya iOS — latar hampir hitam, panel abu-abu lembut bersudut bulat besar,
+ * garis tipis transparan, satu aksen biru, dan gerak pegas yang halus.
+ * Lapisan: latar → panel (card) → elemen di panel (muted/secondary).
  * Variabel di :root dan .dark sama supaya varian dark: milik shadcn tetap cocok.
  */
 :root,
 .dark {
-  --background: #161616;
-  --foreground: #f4f4f4;
-  --card: #262626;
-  --card-foreground: #f4f4f4;
-  --popover: #262626;
-  --popover-foreground: #f4f4f4;
-  --primary: #0f62fe;
+  --background: #0c0c0e;
+  --foreground: #f5f5f7;
+  --card: #1c1c1e;
+  --card-foreground: #f5f5f7;
+  --popover: #1c1c1e;
+  --popover-foreground: #f5f5f7;
+  --primary: #0a84ff;
+  --primary-hover: #2e96ff;
+  --primary-tekan: #0071e0;
   --primary-foreground: #ffffff;
-  --secondary: #393939;
-  --secondary-foreground: #f4f4f4;
-  --muted: #393939;
-  --muted-foreground: #a8a8a8;
-  --accent: #333333;
-  --accent-foreground: #f4f4f4;
-  --destructive: #fa4d56;
-  --border: #393939;
-  --input: #525252;
-  --ring: #ffffff;
-  --chart-1: #4589ff;
-  --chart-2: #a56eff;
-  --chart-3: #42be65;
-  --chart-4: #f1c21b;
-  --chart-5: #ff832b;
-  --radius: 0.25rem;
-  --sidebar: #161616;
-  --sidebar-foreground: #f4f4f4;
-  --sidebar-primary: #0f62fe;
+  --secondary: #2c2c2e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #9a9aa1;
+  --accent: #2c2c2e;
+  --accent-foreground: #f5f5f7;
+  --destructive: #ff453a;
+  --border: rgb(255 255 255 / 9%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #0a84ff;
+  --chart-1: #0a84ff;
+  --chart-2: #bf5af2;
+  --chart-3: #30d158;
+  --chart-4: #ffd60a;
+  --chart-5: #ff9f0a;
+  --radius: 0.875rem;
+  /* Kurva gerak ala iOS: cepat di awal, mendarat pelan. */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --kaca: rgb(22 22 24 / 72%);
+  --sidebar: #0c0c0e;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-primary: #0a84ff;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #393939;
-  --sidebar-accent-foreground: #f4f4f4;
-  --sidebar-border: #393939;
-  --sidebar-ring: #ffffff;
+  --sidebar-accent: #2c2c2e;
+  --sidebar-accent-foreground: #f5f5f7;
+  --sidebar-border: rgb(255 255 255 / 9%);
+  --sidebar-ring: #0a84ff;
 
   /* Nama lama tetap dipakai komponen: "neon" = teks/ikon aksen biru, "violet" = aksen kedua, "gold" = XP/peringatan. */
-  --neon: #78a9ff;
-  --violet: #be95ff;
-  --gold: #f1c21b;
-  --panel: #262626;
+  --neon: #64aaff;
+  --violet: #bf5af2;
+  --gold: #ffd60a;
+  --panel: #1c1c1e;
 
   /* Peraga gerakan (manekin animasi). */
-  --peraga-latar: #1c1c1c;
+  --peraga-latar: #141416;
   --peraga-tubuh: #dcdcdc;
   --peraga-tubuh-jauh: #858585;
   --peraga-otot: #bdbdbd;
@@ -111,7 +117,7 @@
   --peraga-bantu: #9dbcf2;
   --peraga-bantu-jauh: #5f7aa8;
   --peraga-alat: #a8a8a8;
-  --peraga-alat-isi: #393939;
+  --peraga-alat-isi: #2c2c2e;
   --peraga-alat-gelap: #6f6f6f;
   --peraga-kabel: #c6c6c6;
   --peraga-lantai: #525252;
@@ -124,9 +130,28 @@
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
   html {
     @apply font-sans;
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+  /* Transisi warna yang seragam & lembut untuk elemen interaktif. */
+  a,
+  button,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    transition-timing-function: var(--ease-ios);
   }
   ::selection {
     background: rgb(69 137 255 / 35%);
@@ -139,7 +164,34 @@
     position: relative;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: calc(var(--radius) * 1.45);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 4%),
+      0 1px 2px rgb(0 0 0 / 30%),
+      0 12px 32px -18px rgb(0 0 0 / 60%);
+  }
+
+  /* Bahan kaca buram untuk bilah navigasi (seperti tab bar iOS). */
+  .kaca {
+    background: var(--kaca);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .kaca {
+      background: rgb(22 22 24 / 97%);
+    }
+  }
+
+  /* Umpan balik tekan: mengecil sedikit lalu memantul balik. */
+  .tekan {
+    transition-property: transform, background-color, border-color, color, opacity;
+    transition-duration: 0.35s;
+    transition-timing-function: var(--ease-ios);
+  }
+  .tekan:active {
+    transform: scale(0.97);
+    transition-duration: 0.12s;
   }
 
   /* Angka & teks data: rata lebar supaya tidak goyang saat berubah. */
@@ -158,16 +210,21 @@
   /* Kartu yang bisa diklik. */
   .kartu-aksi {
     position: relative;
-    border-radius: var(--radius);
+    border-radius: calc(var(--radius) * 1.15);
     border: 1px solid var(--border);
     background: var(--card);
     transition:
-      background-color 0.15s ease,
-      border-color 0.15s ease;
+      background-color 0.3s var(--ease-ios),
+      border-color 0.3s var(--ease-ios),
+      transform 0.35s var(--ease-ios);
   }
   .kartu-aksi:hover {
-    background: #333333;
-    border-color: #525252;
+    background: #242426;
+    border-color: rgb(255 255 255 / 16%);
+  }
+  .kartu-aksi:active {
+    transform: scale(0.98);
+    transition-duration: 0.12s;
   }
 
   /* --- AI Buddy ---------------------------------------------------------------------- */
@@ -177,6 +234,7 @@
   @media (min-width: 640px) {
     .buddy-jendela {
       border: 1px solid var(--border);
+      border-radius: calc(var(--radius) * 1.6);
       box-shadow: 0 24px 64px -16px rgb(0 0 0 / 70%);
     }
   }
@@ -184,10 +242,16 @@
     background: var(--primary);
     color: var(--primary-foreground);
     box-shadow: 0 8px 24px -8px rgb(0 0 0 / 70%);
-    transition: background-color 0.15s ease;
+    transition:
+      background-color 0.3s var(--ease-ios),
+      transform 0.35s var(--ease-ios);
   }
   .buddy-tombol:hover {
-    background: #0050e6;
+    background: var(--primary-hover);
+  }
+  .buddy-tombol:active {
+    transform: scale(0.92);
+    transition-duration: 0.12s;
   }
   .buddy-mengambang {
     animation: buddy-ambang 2.4s ease-in-out infinite;
@@ -261,6 +325,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .tekan:active,
+  .kartu-aksi:active,
+  .buddy-tombol:active {
+    transform: none;
+  }
   .buddy-mengambang,
   .buddy-mata,
   .buddy-antena,

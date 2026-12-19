@@ -259,3 +259,78 @@ export type Jadwal = {
   minggu_mulai: string;
   hari: HariJadwal[];
 };
+
+// --- Langganan (GET /langganan/paket, /langganan/saya) ---
+
+export type KodePaket = "gratis" | "premium" | "pro";
+export type Periode = "bulan" | "tahun";
+
+export type Paket = {
+  kode: KodePaket;
+  nama: string;
+  harga_bulan: number;
+  harga_tahun: number;
+  chat_per_hari: number;
+  fitur: string[];
+};
+
+export type DaftarPaket = {
+  berbayar_aktif: boolean;
+  mode_uji: boolean;
+  kamera_gratis: string[];
+  paket: Paket[];
+};
+
+export type Pembayaran = {
+  order_id: string;
+  paket: Exclude<KodePaket, "gratis">;
+  periode: Periode;
+  jumlah: number;
+  status: "menunggu" | "lunas" | "gagal" | "kedaluwarsa";
+  metode: string | null;
+  created_at: string;
+  dibayar_at: string | null;
+};
+
+export type LanggananSaya = {
+  paket: KodePaket;
+  berakhir: string | null;
+  chat_per_hari: number;
+  kamera_semua: boolean;
+  menu_mingguan: boolean;
+  coach_suara: boolean;
+  riwayat: Pembayaran[];
+};
+
+export type Checkout = { order_id: string; jumlah: number; url: string };
+
+// --- Jadwal makan & minum (GET /me/menu) ---
+
+export type WaktuMakan = {
+  jam: string;
+  nama: string;
+  isi: { nama: string; porsi: string; kalori: number; protein_g: number }[];
+  kalori: number;
+  protein_g: number;
+  catatan: string | null;
+};
+
+export type MenuHari = {
+  tanggal: string;
+  hari: string;
+  latihan: string | null;
+  makan: WaktuMakan[];
+  kalori: number;
+  protein_g: number;
+  target_minum_ml: number;
+  minum: { jam: string; ml: number; ket: string }[];
+};
+
+export type JadwalMenu = {
+  lengkap: boolean;
+  target_kalori: number;
+  target_protein_g: number;
+  hari_ini: string;
+  hari: MenuHari[];
+  belanja: { nama: string; jumlah: string; kategori: string }[] | null;
+};

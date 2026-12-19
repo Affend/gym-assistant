@@ -419,6 +419,38 @@ export const PERAGA: Record<string, Peraga> = {
       },
     ],
   },
+  // Tampak depan supaya kaki yang lebar dan lutut yang membuka ke luar terlihat. Badan condong ke kamera,
+  // jadi panjang badan yang terlihat dipendekkan (badanSkala ≈ sin sudut badan).
+  "Sumo Deadlift": (() => {
+    const tangan = (y: number) => (): [Titik, Titik] => [
+      [129, y],
+      [111, y],
+    ];
+    const bawah = hadapDepan({ turun: 37, lebarKaki: 27, tangan: tangan(145), lain: { badanSkala: 0.73 } });
+    const tengahan = hadapDepan({ turun: 22, lebarKaki: 27, tangan: tangan(124), lain: { badanSkala: 0.87 } });
+    return {
+      tampak: "depan",
+      catatan: "Tampak depan",
+      sampul: 0,
+      alat: [{ jenis: "barDepan", lebar: 50 }],
+      langkah: [
+        {
+          pose: bawah,
+          label: "Kaki lebar, jari & lutut mengarah keluar · genggam bar di dalam lutut, dada tegak, punggung lurus",
+          detik: 0.9,
+          tahan: 0.8,
+        },
+        { pose: tengahan, label: "Dorong lantai ke samping, lutut tetap keluar · bar naik lurus", detik: 0.9, tahan: 0.1 },
+        {
+          pose: hadapDepan({ turun: 3.5, lebarKaki: 27, tangan: tangan(102) }),
+          label: "Berdiri tegak, kencangkan bokong · buang napas",
+          detik: 0.8,
+          tahan: 0.6,
+        },
+        { pose: tengahan, label: "Turun terkendali: pinggul ke belakang, lutut tetap keluar · tarik napas", detik: 1, tahan: 0.1 },
+      ],
+    } satisfies Peraga;
+  })(),
   "Lat Pulldown": (() => {
     const pinggul: Titik = [110, 118];
     const bahu = bahuDari(pinggul, -100);
